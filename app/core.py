@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 APP_NAME = "OrionDrivers"
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.4.0"
 DEVELOPER_NAME = "OrionLab"
 DEVELOPER_URL = "https://t.me/orionlabapp"
 
@@ -661,6 +661,18 @@ def problem_devices() -> list[dict]:
         device["HardwareIds"] = [str(hwid) for hwid in hwids if hwid]
         result.append(device)
     return result
+
+
+def find_pack_driver(hwids: list[str]) -> "Driver | None":
+    """Ищет встроенный драйвер пакета, подходящий к одному из HWID устройства."""
+    drivers = [driver for driver in load_catalog() if driver.has_pack]
+    for hwid in hwids:
+        low = hwid.lower()
+        for driver in drivers:
+            for candidate in driver.hwids:
+                if candidate.lower() in low:
+                    return driver
+    return None
 
 
 def find_catalog_package(hwid: str) -> dict | None:

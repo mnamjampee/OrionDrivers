@@ -81,7 +81,7 @@ def main() -> None:
         raise SystemExit(run_save_test(sys.argv[index + 1] if len(sys.argv) > index + 1 else ""))
     try:
         app = ui.App(pending_install=parse_install_arg(), open_export="--export" in sys.argv,
-                open_devices="--devices" in sys.argv)
+                install_all="--install-all" in sys.argv)
         app.mainloop()
     except Exception:
         crash = Path(ui.core.BASE_DIR) / "crash.log"
