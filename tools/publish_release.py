@@ -95,7 +95,7 @@ def main() -> int:
         print("нет архива:", zip_path)
         return 1
 
-    notes_path = ROOT / "docs" / ("release-%s.md" % tag)
+    notes_path = ROOT / "release-notes" / ("release-%s.md" % tag)
     if notes_path.exists():
         notes = notes_path.read_text(encoding="utf-8")
     else:

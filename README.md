@@ -1,4 +1,4 @@
-# OrionDrivers v1.2.0
+# OrionDrivers v1.2.1
 
 Офлайн-набор драйверов для USB-LAN и USB Wi-Fi адаптеров с графической оболочкой.
 Всё лежит внутри программы: скачали один раз на компьютер с интернетом, перенесли на
@@ -18,7 +18,7 @@ Windows 11 не видит адаптер и не может скачать др
 
 ## Как пользоваться
 
-1. **На компьютере с интернетом.** Запустите `OrionDrivers_v1.2.0.exe` (или `Запустить.bat`).
+1. **На компьютере с интернетом.** Запустите `OrionDrivers_v1.2.1.exe`.
 2. Выберите в списке нужную модель (например, `Realtek RTL8153 / 8153B / 8153C`) и нажмите
    **«Сохранить в папку программы»**. Рядом с программой появится папка
    `Drivers\Realtek RTL8153 - 8153B - 8153C\` с распакованными файлами `.inf`, `.sys`, `.cat`.
@@ -86,9 +86,9 @@ Windows 11 не видит адаптер и не может скачать др
 
 ```
 OrionDrivers\
-├─ OrionDrivers_v1.2.0.exe   ← готовая программа
+├─ OrionDrivers_v1.2.1.exe   ← готовая программа
 ├─ _internal\                ← среда выполнения + встроенные каталог и драйверы
-├─ Запустить.bat             ← запуск без exe, если установлен Python
+├─ Запустить.bat             ← запуск из исходников (нужен Python), в архив не входит
 ├─ app\                      ← исходники (Python + Tkinter) и catalog.json
 ├─ drivers_pack\             ← исходные сжатые драйверы (.cab)
 ├─ Drivers\                  ← сюда сохраняются папки с моделями (создаётся при работе)
@@ -99,12 +99,12 @@ OrionDrivers\
 └─ README.md
 ```
 
-**Важно:** на другой компьютер переносите папку целиком (`OrionDrivers_v1.2.0.exe` +
+**Важно:** на другой компьютер переносите папку целиком (`OrionDrivers_v1.2.1.exe` +
 `_internal`), а не один exe — внутри `_internal` лежат все драйверы.
-Удобнее всего скопировать весь `OrionDrivers_v1.2.0` на флешку и запускать exe прямо с неё.
+Удобнее всего скопировать весь `OrionDrivers_v1.2.1` на флешку и запускать exe прямо с неё.
 
-Готовый архив для переноса: `OrionDrivers_v1.2.0-portable.zip` (exe + `_internal` +
-README + `Запустить.bat`). Исходники в него не входят.
+Готовый архив для переноса: `OrionDrivers_v1.2.1-portable.zip` (exe + `_internal` +
+README и CHANGELOG). Исходники и `Запустить.bat` в него не входят — в архиве .bat не нужен.
 
 ## Добавить свой драйвер
 
@@ -118,9 +118,9 @@ README + `Запустить.bat`). Исходники в него не вход
 workflow и имя архива. После любых изменений:
 
 ```bat
-python tools\bump_version.py --patch     :: 1.2.0 -> 1.1.1 (bugfix)
-python tools\bump_version.py --minor     :: 1.2.0 -> 1.2.0 (новые драйверы/функции)
-python tools\bump_version.py --major     :: 1.2.0 -> 2.0.0 (несовместимые изменения)
+python tools\bump_version.py --patch     :: 1.2.1 -> 1.1.1 (bugfix)
+python tools\bump_version.py --minor     :: 1.2.1 -> 1.2.1 (новые драйверы/функции)
+python tools\bump_version.py --major     :: 1.2.1 -> 2.0.0 (несовместимые изменения)
 tools\build_exe.bat                      :: собрать OrionDrivers_v<версия>.exe
 python tools\publish_release.py          :: коммит, тег v<версия>, GitHub Release
 ```
@@ -133,7 +133,7 @@ python tools\publish_release.py          :: коммит, тег v<версия>
 python tools\build_catalog.py            :: обновить драйверы из каталога Microsoft
 python tools\build_catalog.py --only rtl8153 --force
 python tools\self_test.py                :: проверка логики
-tools\build_exe.bat                      :: сборка OrionDrivers_v1.2.0.exe
+tools\build_exe.bat                      :: сборка OrionDrivers_v1.2.1.exe
 ```
 
 ## Ограничения
