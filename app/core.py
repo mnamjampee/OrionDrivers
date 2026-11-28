@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 APP_NAME = "OrionDrivers"
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.5.0"
 DEVELOPER_NAME = "OrionLab"
 DEVELOPER_URL = "https://t.me/orionlabapp"
 
@@ -716,6 +716,81 @@ def install_cab(cab: Path) -> tuple[bool, str]:
         return install_from_folder(scratch)
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
+
+
+def motherboard_name() -> str:
+    """Название материнской платы — им подписываются папки с драйверами."""
+    try:
+        proc = _run_ps("Get-CimInstance Win32_BaseBoard | "
+                       "Select-Object Manufacturer,Product | ConvertTo-Json -Compress", timeout=40)
+        data = json.loads((proc.stdout or "").strip() or "{}")
+        if isinstance(data, list):
+            data = data[0] if data else {}
+        vendor = str(data.get("Manufacturer") or "").strip()
+        product = str(data.get("Product") or "").strip()
+        name = ("%s %s" % (vendor, product)).strip()
+        return safe_folder(name) if name else "Неизвестная-плата"
+    except Exception:
+        return "Неизвестная-плата"
+
+
+def usb_adapters() -> list[dict]:
+    """Подключённые USB-устройства, которым нужен драйвер."""
+    candidates = []
+    for device in detect_usb_devices():
+        device_id = str(device.get("PNPDeviceID") or "")
+        if not device_id:
+            continue
+        error = int(device.get("ConfigManagerErrorCode") or 0)
+        parts = device_id.split("\\")
+        hwid = "\\".join(parts[:2]) if len(parts) >= 2 else device_id
+        driver = find_pack_driver([hwid])
+        name = device.get("Name") or "USB-устройство"
+        if driver is not None or error:
+            candidates.append({
+                "Name": name,
+                "DeviceID": device_id,
+                "HWID": hwid,
+                "Problem": error != 0,
+                "Driver": driver,
+            })
+    return candidates
+
+
+def export_pack_to(dest_root: Path, progress=None) -> tuple[Path, int, int]:
+    """Распаковывает все встроенные драйверы в dest_root\\<модель платы>\\<драйвер>."""
+    target = dest_root / "Drivers" / motherboard_name()
+    drivers = [driver for driver in load_catalog() if driver.has_pack]
+    total = len(drivers)
+    copied_bytes = 0
+    for index, driver in enumerate(drivers, 1):
+        folder = target / driver.folder_name
+        folder.mkdir(parents=True, exist_ok=True)
+        expand_cab(driver.pack_file, folder)
+        copied_bytes += dir_size(folder)
+        if progress:
+            progress(index, total)
+    return target, total, copied_bytes
+
+
+def install_inf_tree(root: Path, progress=None) -> tuple[int, list[tuple[str, str]]]:
+    """Ставит все .inf из папки и подпапок. Возвращает (успешно, ошибки)."""
+    infs = sorted(path for path in Path(root).rglob("*.inf") if path.is_file())
+    ok_count = 0
+    errors: list[tuple[str, str]] = []
+    total = len(infs)
+    for index, inf in enumerate(infs, 1):
+        proc = subprocess.run(["pnputil", "/add-driver", str(inf), "/install"],
+                              capture_output=True, text=True, errors="replace",
+                              creationflags=CREATE_NO_WINDOW, timeout=120)
+        output = ((proc.stdout or "") + (proc.stderr or "")).strip()
+        if proc.returncode == 0:
+            ok_count += 1
+        else:
+            errors.append((str(inf), output[:300]))
+        if progress:
+            progress(index, total)
+    return ok_count, errors
 
 
 def open_path(path: Path) -> None:

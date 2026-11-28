@@ -42,7 +42,8 @@ def mmss(seconds: float) -> str:
 
 class App(tk.Tk):
     def __init__(self, pending_install: str | None = None, open_export: bool = False,
-                 install_all: bool = False) -> None:
+                 install_all: bool = False, dongle: bool = False,
+                 install_folder: bool = False) -> None:
         super().__init__()
         self.title("%s v%s" % (core.APP_NAME, core.APP_VERSION))
         self.geometry("1060x680")
@@ -81,6 +82,10 @@ class App(tk.Tk):
             self.after(600, self.open_export)
         if install_all:
             self.after(900, self.install_all)
+        if dongle:
+            self.after(900, self.install_dongle)
+        if install_folder:
+            self.after(900, self.install_from_folder)
 
     # ------------------------------------------------------------------ стиль
     def _build_style(self) -> None:
@@ -147,8 +152,8 @@ class App(tk.Tk):
         head.grid(row=0, column=0, sticky="ew")
         head.columnconfigure(0, weight=1)
         ttk.Label(head, text="%s" % core.APP_NAME, style="Title.TLabel").grid(row=0, column=0, sticky="w")
-        ttk.Label(head, text="v%s · одна кнопка: находит и ставит драйверы для устройств "
-                             "без драйвера" % core.APP_VERSION,
+        ttk.Label(head, text="v%s · свисток, каталог Windows, флешка, папка — четыре действия"
+                  % core.APP_VERSION,
                   style="Sub.TLabel").grid(row=1, column=0, sticky="w")
         self.menu_btn = ttk.Button(head, text="Меню", width=8, command=self.open_menu)
         self.menu_btn.grid(row=0, column=1, rowspan=2, padx=(8, 0))
@@ -183,24 +188,50 @@ class App(tk.Tk):
         self.tree.configure(yscrollcommand=scroll.set)
         self.tree.bind("<Double-1>", lambda _e: self.install_selected())
 
-        bar = ttk.Frame(outer)
-        bar.grid(row=3, column=0, sticky="ew", pady=(12, 6))
-        bar.columnconfigure(1, weight=1)
-        self.install_btn = ttk.Button(bar, text="Установить драйверы", style="Big.TButton",
+        actions = ttk.Frame(outer)
+        actions.grid(row=3, column=0, sticky="ew", pady=(10, 4))
+        for column in range(2):
+            actions.columnconfigure(column, weight=1, uniform="act")
+
+        self.dongle_btn = ttk.Button(actions, text="1. Установить драйверы свистка",
+                                     style="Big.TButton", command=self.install_dongle)
+        self.dongle_btn.grid(row=0, column=0, sticky="ew", padx=(0, 8))
+        ttk.Label(actions, text="найдёт подключённый USB-адаптер и поставит ему драйвер",
+                  style="Muted.TLabel").grid(row=1, column=0, sticky="w", padx=(2, 8), pady=(0, 8))
+
+        self.install_btn = ttk.Button(actions, text="2. Установить драйверы из Windows",
                                       command=self.install_all)
-        self.install_btn.grid(row=0, column=0, sticky="w")
-        self.progress = ttk.Progressbar(bar, style="Bar.Horizontal.TProgressbar",
-                                        mode="determinate", maximum=100, length=220)
-        self.progress.grid(row=0, column=1, sticky="w", padx=(16, 8))
+        self.install_btn.grid(row=0, column=1, sticky="ew")
+        ttk.Label(actions, text="все устройства без драйвера — из каталога Microsoft",
+                  style="Muted.TLabel").grid(row=1, column=1, sticky="w", padx=(2, 0), pady=(0, 8))
+
+        self.flash_btn = ttk.Button(actions, text="3. Скачать драйверы на флешку",
+                                    command=self.save_pack_to_flash)
+        self.flash_btn.grid(row=2, column=0, sticky="ew", padx=(0, 8))
+        ttk.Label(actions, text="создаст на носителе папку Drivers\\<модель платы>",
+                  style="Muted.TLabel").grid(row=3, column=0, sticky="w", padx=(2, 8))
+
+        self.folder_btn = ttk.Button(actions, text="4. Загрузить драйверы из папки",
+                                     command=self.install_from_folder)
+        self.folder_btn.grid(row=2, column=1, sticky="ew")
+        ttk.Label(actions, text="поставит все .inf из папки программы и подпапок",
+                  style="Muted.TLabel").grid(row=3, column=1, sticky="w", padx=(2, 0))
+
+        progress_row = ttk.Frame(outer)
+        progress_row.grid(row=4, column=0, sticky="ew", pady=(2, 6))
+        progress_row.columnconfigure(1, weight=1)
+        self.progress = ttk.Progressbar(progress_row, style="Bar.Horizontal.TProgressbar",
+                                        mode="determinate", maximum=100, length=240)
+        self.progress.grid(row=0, column=0, sticky="w", padx=(0, 10))
         self.progress.grid_remove()
-        self.progress_label = ttk.Label(bar, text="", style="Muted.TLabel")
-        self.progress_label.grid(row=0, column=2, sticky="w")
+        self.progress_label = ttk.Label(progress_row, text="", style="Muted.TLabel")
+        self.progress_label.grid(row=0, column=1, sticky="w")
 
         self.logbox = ScrolledText(outer, height=4, wrap="word", font=("Consolas", 9),
                                    borderwidth=0, background=p["log_bg"], foreground=p["log_fg"],
                                    insertbackground=p["log_fg"], padx=10, pady=6)
         self.logbox.configure(state="disabled")
-        self.logbox.grid(row=4, column=0, sticky="ew", pady=(0, 8))
+        self.logbox.grid(row=5, column=0, sticky="ew", pady=(0, 8))
         self.logbox.grid_remove()
 
         footer = tk.Frame(self, bg=p["status"])
@@ -218,7 +249,6 @@ class App(tk.Tk):
         if self._busy:
             return
         self._busy = True
-        self.install_btn.state(["disabled"])
         self.summary.configure(text="читаю устройства…")
 
         def worker():
@@ -257,14 +287,173 @@ class App(tk.Tk):
             text="В пакете: %d драйверов (%s) · Свободно на диске: %s"
                  % (len(pack), human(sum(d.size_bytes for d in pack)),
                     human(core.disk_free(core.BASE_DIR))))
-        self.install_btn.state(["!disabled"])
-        self.install_btn.configure(text="Установить драйверы" if problems
-                                   else "Установить для выбранного")
+
 
     def selected_devices(self) -> list[dict]:
         return [self.devices[iid] for iid in self.tree.selection() if iid in self.devices]
 
     # ------------------------------------------------------------- установка
+    def install_dongle(self) -> None:
+        """Ставит драйвер подключённому USB-свистку."""
+        if self._busy:
+            return
+        adapters = core.usb_adapters()
+        if not adapters:
+            messagebox.showinfo("Свисток не найден",
+                                "Не вижу USB-адаптеров, которым нужен драйвер.\n\n"
+                                "Воткните свисток, нажмите «Обновить» и повторите.")
+            return
+        if not core.is_admin():
+            if messagebox.askyesno("Нужны права администратора",
+                                   "Установка драйвера требует прав администратора.\n"
+                                   "Перезапустить программу с повышенными правами?"):
+                core.relaunch_elevated(["--dongle"])
+            return
+
+        self._busy = True
+        self.progress.grid()
+        self.progress.configure(value=0)
+
+        def worker():
+            report = []
+            for index, adapter in enumerate(adapters, 1):
+                self.events.put(("progress", index - 1, len(adapters), adapter["Name"]))
+                driver = adapter.get("Driver")
+                if driver is not None:
+                    ok, output = core.install_driver(driver)
+                    report.append((adapter["Name"], "из пакета" if ok else "ошибка", output[:300]))
+                else:
+                    package = core.find_catalog_package(adapter["HWID"])
+                    if package is None:
+                        report.append((adapter["Name"], "не найден",
+                                       "нет ни в пакете, ни в каталоге Microsoft"))
+                        self.events.put(("progress", index, len(adapters), adapter["Name"]))
+                        continue
+                    cab = core.BASE_DIR / ".cache" / ("dongle-%d.cab" % index)
+                    try:
+                        catalog_client.download(package["guid"], cab, self._emit_progress)
+                        if not core.verify_cab(cab, package["hwids"]):
+                            report.append((adapter["Name"], "ошибка", "в пакете нет нужного HWID"))
+                        else:
+                            ok, output = core.install_cab(cab)
+                            report.append((adapter["Name"], "из каталога" if ok else "ошибка",
+                                           output[:300]))
+                    except Exception as exc:  # noqa: BLE001
+                        report.append((adapter["Name"], "ошибка", str(exc)))
+                    finally:
+                        cab.unlink(missing_ok=True)
+                self.events.put(("progress", index, len(adapters), adapter["Name"]))
+            self.events.put(("installed", report, None))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def save_pack_to_flash(self) -> None:
+        """Распаковывает встроенные драйверы на флешку в Drivers\\<модель платы>."""
+        if self._busy:
+            return
+        destination = filedialog.askdirectory(title="Куда скачать драйверы (флешка)")
+        if not destination:
+            return
+        target_root = Path(destination)
+        drivers = [driver for driver in core.load_catalog() if driver.has_pack]
+        need = sum(core.unpacked_estimate(driver) for driver in drivers)
+        free = core.disk_free(target_root)
+        board = core.motherboard_name()
+        folder = target_root / "Drivers" / board
+        if need > free:
+            messagebox.showerror("Мало места",
+                                 "Нужно %s, свободно %s." % (human(need), human(free)))
+            return
+        if not messagebox.askyesno(
+                "Скачать драйверы",
+                "Папка на носителе:\n%s\n\nДрайверов: %d\nОбъём: %s\nСвободно: %s\n\nСкачать?"
+                % (folder, len(drivers), human(need), human(free))):
+            return
+
+        self._busy = True
+        self.progress.grid()
+        self.progress.configure(value=0)
+        self.progress_label.configure(text="распаковываю драйверы…")
+
+        def worker():
+            try:
+                path, count, size = core.export_pack_to(
+                    target_root,
+                    progress=lambda done, total: self.events.put(
+                        ("progress", done, total, "драйвер %d из %d" % (done, total))))
+                self.events.put(("pack_saved", (path, count, size), None))
+            except Exception as exc:  # noqa: BLE001
+                self.events.put(("error", exc, None))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def install_from_folder(self) -> None:
+        """Ставит все .inf из папки программы и подпапок."""
+        if self._busy:
+            return
+        scan_root = core.SAVED_DIR if core.SAVED_DIR.exists() else Path(core.BASE_DIR)
+        infs = list(scan_root.rglob("*.inf"))
+        if not infs:
+            messagebox.showinfo(
+                "В папке программы нет драйверов",
+                "Не нашёл ни одного .inf в %s и подпапках.\n\n"
+                "Сначала нажмите «3. Скачать драйверы на флешку» на компьютере с интернетом, "
+                "затем на ноутбуке — эту кнопку." % core.BASE_DIR)
+            return
+        if not core.is_admin():
+            if messagebox.askyesno("Нужны права администратора",
+                                   "Установка драйверов требует прав администратора.\n"
+                                   "Перезапустить программу с повышенными правами?"):
+                core.relaunch_elevated(["--install-folder"])
+            return
+
+        self._busy = True
+        self.progress.grid()
+        self.progress.configure(value=0)
+        self.progress_label.configure(text="устанавливаю из папки…")
+
+        def worker():
+            try:
+                ok, errors = core.install_inf_tree(
+                    scan_root,
+                    progress=lambda done, total: self.events.put(
+                        ("progress", done, total, "файл %d из %d" % (done, total))))
+                self.events.put(("folder_done", (ok, errors), None))
+            except Exception as exc:  # noqa: BLE001
+                self.events.put(("error", exc, None))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _pack_saved(self, result) -> None:
+        path, count, size = result
+        self._busy = False
+        self.progress.configure(value=0)
+        self.progress.grid_remove()
+        self.progress_label.configure(text="")
+        self.log("Сохранено драйверов: %d (%s) в %s" % (count, human(size), path))
+        messagebox.showinfo("Готово",
+                            "Драйверов: %d (%s)\n\nПапка:\n%s\n\n"
+                            "На ноутбуке нажмите «4. Загрузить драйверы из папки»."
+                            % (count, human(size), path))
+
+    def _folder_done(self, result) -> None:
+        ok, errors = result
+        self._busy = False
+        self.progress.configure(value=0)
+        self.progress.grid_remove()
+        self.progress_label.configure(text="")
+        self.log("Установлено из папки: %d, ошибок: %d" % (ok, len(errors)))
+        for path, output in errors:
+            self.log("  %s — %s" % (Path(path).name, output[:200]))
+        if ok:
+            messagebox.showinfo("Готово", "Установлено драйверов: %d.\nОшибок: %d.\n"
+                                          "Перезагрузите компьютер."
+                                % (ok, len(errors)))
+        else:
+            messagebox.showwarning("Не получилось",
+                                   "Ни один драйвер не установился. Подробности — в журнале.")
+        self.refresh_devices()
+
     def install_all(self) -> None:
         targets = [d for d in self.devices.values() if d["Problem"]]
         for device in self.selected_devices():
@@ -299,7 +488,6 @@ class App(tk.Tk):
 
     def _run_install(self, targets: list[dict]) -> None:
         self._busy = True
-        self.install_btn.state(["disabled"])
         self.progress.configure(value=0)
         self.progress.grid()
         cache = core.BASE_DIR / ".cache"
@@ -381,9 +569,12 @@ class App(tk.Tk):
                 self._fill_devices(event[1])
             elif kind == "installed":
                 self._installed(event[1])
+            elif kind == "pack_saved":
+                self._pack_saved(event[1])
+            elif kind == "folder_done":
+                self._folder_done(event[1])
             elif kind == "error":
                 self._busy = False
-                self.install_btn.state(["!disabled"])
                 self.progress.grid_remove()
                 self.log("Ошибка: %s" % event[1])
                 messagebox.showerror("Ошибка", str(event[1]))
