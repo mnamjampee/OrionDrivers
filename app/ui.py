@@ -152,7 +152,7 @@ class App(tk.Tk):
         head.grid(row=0, column=0, sticky="ew")
         head.columnconfigure(0, weight=1)
         ttk.Label(head, text="%s" % core.APP_NAME, style="Title.TLabel").grid(row=0, column=0, sticky="w")
-        ttk.Label(head, text="v%s · свисток, каталог Windows, флешка, папка — четыре действия"
+        ttk.Label(head, text="v%s · одна кнопка для устройств без драйвера и три помощника"
                   % core.APP_VERSION,
                   style="Sub.TLabel").grid(row=1, column=0, sticky="w")
         self.menu_btn = ttk.Button(head, text="Меню", width=8, command=self.open_menu)
@@ -183,39 +183,50 @@ class App(tk.Tk):
         self.tree.tag_configure("problem", foreground=p["problem"])
         self.tree.tag_configure("installed", foreground=p["muted"])
         self.tree.grid(row=0, column=0, sticky="nsew")
-        scroll = ttk.Scrollbar(card, orient="vertical", command=self.tree.yview)
-        scroll.grid(row=0, column=1, sticky="ns")
-        self.tree.configure(yscrollcommand=scroll.set)
+        self.tree_scroll = ttk.Scrollbar(card, orient="vertical", command=self.tree.yview)
+        self.tree_scroll.grid(row=0, column=1, sticky="ns")
+        self.tree.configure(yscrollcommand=self.tree_scroll.set)
         self.tree.bind("<Double-1>", lambda _e: self.install_selected())
+
+        self.empty_frame = ttk.Frame(card)
+        self.empty_frame.grid(row=0, column=0, sticky="nsew")
+        ttk.Label(self.empty_frame, text="✓", font=("Segoe UI", 34),
+                  foreground="#15803d", background="#ffffff").pack(pady=(70, 0))
+        ttk.Label(self.empty_frame, text="Все устройства с драйверами",
+                  style="Title.TLabel").pack(pady=(4, 6))
+        ttk.Label(self.empty_frame, text="Нажмите «Установить драйверы», если нужно проверить "
+                                         "ещё раз,\nили включите «Показать установленные устройства».",
+                  style="Muted.TLabel", justify="center").pack()
+        self.empty_frame.grid_remove()
 
         actions = ttk.Frame(outer)
         actions.grid(row=3, column=0, sticky="ew", pady=(10, 4))
-        for column in range(2):
-            actions.columnconfigure(column, weight=1, uniform="act")
+        actions.columnconfigure(0, weight=1)
 
-        self.dongle_btn = ttk.Button(actions, text="1. Установить драйверы свистка",
-                                     style="Big.TButton", command=self.install_dongle)
-        self.dongle_btn.grid(row=0, column=0, sticky="ew", padx=(0, 8))
-        ttk.Label(actions, text="найдёт подключённый USB-адаптер и поставит ему драйвер",
-                  style="Muted.TLabel").grid(row=1, column=0, sticky="w", padx=(2, 8), pady=(0, 8))
-
-        self.install_btn = ttk.Button(actions, text="2. Установить драйверы из Windows",
+        self.install_btn = ttk.Button(actions, text="Установить драйверы", style="Big.TButton",
                                       command=self.install_all)
-        self.install_btn.grid(row=0, column=1, sticky="ew")
-        ttk.Label(actions, text="все устройства без драйвера — из каталога Microsoft",
-                  style="Muted.TLabel").grid(row=1, column=1, sticky="w", padx=(2, 0), pady=(0, 8))
+        self.install_btn.grid(row=0, column=0, sticky="ew")
+        ttk.Label(actions, text="для всех устройств без драйвера: сначала из встроенного пакета "
+                                "(работает без интернета), потом из каталога Microsoft",
+                  style="Muted.TLabel").grid(row=1, column=0, sticky="w", pady=(2, 10))
 
-        self.flash_btn = ttk.Button(actions, text="3. Скачать драйверы на флешку",
+        secondary = ttk.Frame(actions)
+        secondary.grid(row=2, column=0, sticky="ew")
+        for column in range(3):
+            secondary.columnconfigure(column, weight=1, uniform="sec")
+        self.dongle_btn = ttk.Button(secondary, text="Драйвер свистка", command=self.install_dongle)
+        self.dongle_btn.grid(row=0, column=0, sticky="ew", padx=(0, 8))
+        self.flash_btn = ttk.Button(secondary, text="Скачать на флешку",
                                     command=self.save_pack_to_flash)
-        self.flash_btn.grid(row=2, column=0, sticky="ew", padx=(0, 8))
-        ttk.Label(actions, text="создаст на носителе папку Drivers\\<модель платы>",
-                  style="Muted.TLabel").grid(row=3, column=0, sticky="w", padx=(2, 8))
-
-        self.folder_btn = ttk.Button(actions, text="4. Загрузить драйверы из папки",
+        self.flash_btn.grid(row=0, column=1, sticky="ew", padx=(0, 8))
+        self.folder_btn = ttk.Button(secondary, text="Загрузить из папки",
                                      command=self.install_from_folder)
-        self.folder_btn.grid(row=2, column=1, sticky="ew")
-        ttk.Label(actions, text="поставит все .inf из папки программы и подпапок",
-                  style="Muted.TLabel").grid(row=3, column=1, sticky="w", padx=(2, 0))
+        self.folder_btn.grid(row=0, column=2, sticky="ew")
+        ttk.Label(actions, text="свисток — драйвер подключённому USB-адаптеру · "
+                                "флешка — сохранить драйверы на носитель · "
+                                "папка — поставить все .inf из папки программы",
+                  style="Muted.TLabel", wraplength=980, justify="left").grid(
+            row=3, column=0, sticky="w", pady=(4, 0))
 
         progress_row = ttk.Frame(outer)
         progress_row.grid(row=4, column=0, sticky="ew", pady=(2, 6))
@@ -275,6 +286,14 @@ class App(tk.Tk):
                                    values=(device["Name"], state, driver, action))
             self.devices[iid] = device
             self.rows[iid] = {"driver": None, "path": None}
+        if self.tree.get_children():
+            self.empty_frame.grid_remove()
+            self.tree.grid()
+            self.tree_scroll.grid()
+        else:
+            self.tree.grid_remove()
+            self.tree_scroll.grid_remove()
+            self.empty_frame.grid()
         if problems:
             self.summary.configure(text="Устройств без драйвера: %d — они в списке." % problems)
         elif self.show_all.get():
