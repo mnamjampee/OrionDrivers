@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 APP_NAME = "OrionDrivers"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 DEVELOPER_NAME = "OrionLab"
 DEVELOPER_URL = "https://t.me/orionlabapp"
 

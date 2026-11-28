@@ -22,4 +22,4 @@ save-test.txt
 szz*.tmp
 
 # Готовый exe не храним в git (собирается workflow или лежит в релизе)
-OrionDrivers_v1.0.0.exe
+OrionDrivers_v*.exe
