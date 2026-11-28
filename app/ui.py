@@ -42,7 +42,8 @@ def mmss(seconds: float) -> str:
 
 
 class App(tk.Tk):
-    def __init__(self, pending_install: str | None = None, open_export: bool = False) -> None:
+    def __init__(self, pending_install: str | None = None, open_export: bool = False,
+                 open_devices: bool = False) -> None:
         super().__init__()
         self.title("%s v%s — офлайн-драйверы для USB-LAN и Wi-Fi" % (core.APP_NAME, core.APP_VERSION))
         self.geometry("1180x760")
@@ -84,6 +85,8 @@ class App(tk.Tk):
             self.after(400, lambda: self._install_by_id(pending_install))
         if open_export:
             self.after(500, self.open_export)
+        if open_devices:
+            self.after(600, self.open_devices)
 
     # ------------------------------------------------------------------ стиль
     def _build_style(self) -> None:
@@ -192,7 +195,9 @@ class App(tk.Tk):
                             values=["Все", "LAN", "Wi-Fi"])
         kind.grid(row=0, column=2, padx=(10, 0))
         kind.bind("<<ComboboxSelected>>", lambda _e: self.refresh())
-        ttk.Button(filters, text="Обновить", command=self.reload).grid(row=0, column=3, padx=(10, 0))
+        ttk.Button(filters, text="Все устройства…", command=self.open_devices).grid(
+            row=0, column=3, padx=(10, 0))
+        ttk.Button(filters, text="Обновить", command=self.reload).grid(row=0, column=4, padx=(10, 0))
 
         table_card = ttk.Frame(outer, style="Card.TFrame")
         table_card.grid(row=3, column=0, sticky="nsew", pady=(0, 10))
@@ -714,6 +719,9 @@ class App(tk.Tk):
             query = items[0]["driver"].hwids[0]
         CatalogDialog(self, query)
 
+    def open_devices(self) -> None:
+        DevicesDialog(self)
+
     def open_export(self) -> None:
         if not core.is_admin():
             if messagebox.askyesno("Нужны права администратора",
@@ -1056,3 +1064,212 @@ class SystemExportDialog(tk.Toplevel):
             messagebox.showinfo("Готово", "Папки в Drivers:\n" + "\n".join(ok_names), parent=self)
         if failed:
             messagebox.showerror("Ошибки", "\n\n".join("%s: %s" % (n, o) for n, o in failed), parent=self)
+
+
+class DevicesDialog(tk.Toplevel):
+    """Проблемные устройства ПК и подбор драйверов из каталога Windows."""
+
+    def __init__(self, app: App) -> None:
+        super().__init__(app)
+        self.app = app
+        self.title("Все устройства — драйверы из каталога Windows")
+        self.geometry("960x560")
+        self.transient(app)
+        self.grab_set()
+        self.devices: dict[str, dict] = {}
+        self.found: dict[str, dict] = {}
+        self._events: queue.Queue = queue.Queue()
+        self._busy = False
+
+        ttk.Label(self, text="Устройства, у которых Windows показывает проблему — жёлтый «!» "
+                             "в Диспетчере устройств.",
+                  padding=(14, 12, 14, 0)).pack(fill="x")
+        ttk.Label(self, text="Для каждого ищется самый свежий x64-пакет в Microsoft Update Catalog. "
+                             "Скачивание и установка идут через pnputil и требуют прав администратора.",
+                  style="Muted.TLabel", padding=(14, 2, 14, 8), wraplength=900,
+                  justify="left").pack(fill="x")
+
+        body = ttk.Frame(self, padding=(14, 0, 14, 6))
+        body.pack(fill="both", expand=True)
+        body.columnconfigure(0, weight=1)
+        body.rowconfigure(0, weight=1)
+        columns = ("name", "status", "hwid", "package")
+        self.tree = ttk.Treeview(body, columns=columns, show="headings", selectmode="extended")
+        for key, title, width in (("name", "Устройство", 300), ("status", "Состояние", 110),
+                                  ("hwid", "HWID", 260), ("package", "Пакет в каталоге", 230)):
+            self.tree.heading(key, text=title, anchor="w")
+            self.tree.column(key, width=width, anchor="w", stretch=(key in ("name", "hwid")))
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        scroll = ttk.Scrollbar(body, orient="vertical", command=self.tree.yview)
+        scroll.grid(row=0, column=1, sticky="ns")
+        self.tree.configure(yscrollcommand=scroll.set)
+
+        self.label = ttk.Label(self, text="читаю список устройств…", style="Muted.TLabel",
+                               padding=(14, 0))
+        self.label.pack(fill="x")
+
+        buttons = ttk.Frame(self, padding=(14, 8, 14, 12))
+        buttons.pack(fill="x")
+        ttk.Button(buttons, text="Закрыть", command=self.destroy).pack(side="right")
+        self.install_btn = ttk.Button(buttons, text="Скачать и установить", style="Accent.TButton",
+                                      command=self.install)
+        self.install_btn.pack(side="right", padx=(0, 8))
+        self.install_btn.state(["disabled"])
+        self.search_btn = ttk.Button(buttons, text="Найти драйверы", command=self.search)
+        self.search_btn.pack(side="right", padx=(0, 8))
+        ttk.Button(buttons, text="Обновить список", command=self.load).pack(side="left")
+
+        self.after(100, self._poll)
+        self.after(150, self.load)
+
+    # ------------------------------------------------------------- события
+    def _poll(self) -> None:
+        while True:
+            try:
+                event = self._events.get_nowait()
+            except queue.Empty:
+                break
+            kind = event[0]
+            payload = event[1] if len(event) > 1 else None
+            if kind == "progress":
+                self.label.configure(text="работаю… %d%%" % (payload * 100 / max(1, event[2])))
+            elif kind == "devices":
+                self._fill(payload)
+            elif kind == "searched":
+                self._searched(payload)
+            elif kind == "installed":
+                self._installed(payload)
+            elif kind == "error":
+                self._busy = False
+                self.label.configure(text=str(payload))
+        self.after(100, self._poll)
+
+    def load(self) -> None:
+        if self._busy:
+            return
+        self._busy = True
+        self.tree.delete(*self.tree.get_children())
+        self.devices.clear()
+        self.found.clear()
+        self.install_btn.state(["disabled"])
+        self.label.configure(text="читаю список устройств…")
+
+        def worker():
+            try:
+                self._events.put(("devices", core.problem_devices()))
+            except Exception as exc:  # noqa: BLE001
+                self._events.put(("error", exc))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _fill(self, devices: list[dict]) -> None:
+        self._busy = False
+        for device in devices:
+            hwids = device.get("HardwareIds") or []
+            hwid = hwids[0] if hwids else "—"
+            iid = self.tree.insert("", "end", values=(
+                device.get("Name") or "Неизвестное устройство",
+                device.get("Status") or "?",
+                hwid,
+                "—"))
+            self.devices[iid] = device
+        if devices:
+            self.label.configure(text="Проблемных устройств: %d. Нажмите «Найти драйверы»." % len(devices))
+        else:
+            self.label.configure(text="Проблемных устройств нет — все драйверы на месте.")
+
+    # --------------------------------------------------------------- поиск
+    def search(self) -> None:
+        if self._busy or not self.devices:
+            return
+        self._busy = True
+        self.search_btn.state(["disabled"])
+        self.label.configure(text="ищу пакеты в каталоге Microsoft…")
+
+        def worker():
+            found = {}
+            items = list(self.devices.items())
+            for index, (iid, device) in enumerate(items, 1):
+                package = None
+                for hwid in (device.get("HardwareIds") or [])[:2]:
+                    package = core.find_catalog_package(hwid)
+                    if package:
+                        break
+                if package:
+                    found[iid] = package
+                self._events.put(("progress", index, len(items)))
+            self._events.put(("searched", found))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _searched(self, found: dict) -> None:
+        self._busy = False
+        self.found = found
+        self.search_btn.state(["!disabled"])
+        for iid in self.devices:
+            package = found.get(iid)
+            if package:
+                self.tree.set(iid, "package", "v%s (%s)" % (package["version"], package["date"]))
+            else:
+                self.tree.set(iid, "package", "не найден")
+        if found:
+            self.install_btn.state(["!disabled"])
+            self.label.configure(text="Найдено пакетов: %d из %d. Можно скачать и установить."
+                                      % (len(found), len(self.devices)))
+        else:
+            self.label.configure(text="В каталоге ничего не нашлось для этих устройств.")
+
+    # ----------------------------------------------------------- установка
+    def install(self) -> None:
+        if self._busy or not self.found:
+            return
+        if not core.is_admin():
+            if messagebox.askyesno("Нужны права администратора",
+                                   "Установка драйверов требует прав администратора.\n"
+                                   "Перезапустить программу с повышенными правами?", parent=self):
+                core.relaunch_elevated(["--devices"])
+            return
+
+        self._busy = True
+        self.install_btn.state(["disabled"])
+        self.label.configure(text="скачиваю и устанавливаю…")
+        targets = [(iid, package) for iid, package in self.found.items() if iid in self.devices]
+        cache = core.BASE_DIR / ".cache"
+        cache.mkdir(parents=True, exist_ok=True)
+
+        def worker():
+            report = []
+            for index, (iid, package) in enumerate(targets, 1):
+                cab = cache / ("drv-%d.cab" % index)
+                name = self.devices[iid].get("Name") or "устройство"
+                try:
+                    catalog_client.download(package["guid"], cab)
+                    if not core.verify_cab(cab, package["hwids"]):
+                        raise RuntimeError("в пакете нет нужного HWID")
+                    ok, output = core.install_cab(cab)
+                    report.append((name, package["title"], ok, output[:400]))
+                except Exception as exc:  # noqa: BLE001
+                    report.append((name, package["title"], False, str(exc)))
+                finally:
+                    cab.unlink(missing_ok=True)
+                self._events.put(("progress", index, len(targets)))
+            self._events.put(("installed", report))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _installed(self, report: list) -> None:
+        self._busy = False
+        self.install_btn.state(["!disabled"])
+        ok_count = sum(1 for _n, _t, ok, _o in report if ok)
+        self.label.configure(text="Установлено: %d из %d" % (ok_count, len(report)))
+        for name, title, ok, output in report:
+            self.app.log("%s: %s — %s" % (name, title, "установлен" if ok else "ошибка"))
+        self.app.reload()
+        if ok_count:
+            messagebox.showinfo("Готово", "Установлено драйверов: %d из %d.\n"
+                                          "Перезагрузите компьютер, если устройство не "
+                                          "заработало сразу." % (ok_count, len(report)), parent=self)
+        failed = ["%s: %s" % (n, o) for n, _t, ok, o in report if not ok]
+        if failed:
+            messagebox.showerror("Не установилось", "\n\n".join(failed)[:1500], parent=self)
+        self.load()

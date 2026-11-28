@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 APP_NAME = "OrionDrivers"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 DEVELOPER_NAME = "OrionLab"
 DEVELOPER_URL = "https://t.me/orionlabapp"
 
@@ -553,6 +553,74 @@ def log_line(text: str) -> None:
             handle.write("%s  %s\n" % (stamp, text))
     except OSError:
         pass
+
+
+# ---------------------------------------------------------------------------
+# Проблемные устройства и подбор драйверов из каталога Microsoft
+# ---------------------------------------------------------------------------
+_PS_PROBLEM = (
+    "Get-PnpDevice -PresentOnly | Where-Object { $_.Status -ne 'OK' } | ForEach-Object { "
+    "$ids = (Get-PnpDeviceProperty -InstanceId $_.InstanceId "
+    "-KeyName 'DEVPKEY_Device_HardwareIds').Data; "
+    "[pscustomobject]@{ Name=$_.FriendlyName; InstanceId=$_.InstanceId; Status=$_.Status; "
+    "Class=$_.Class; Problem=$_.Problem; HardwareIds=@($ids) } } | ConvertTo-Json -Compress"
+)
+
+
+def problem_devices() -> list[dict]:
+    """Устройства, у которых Windows показывает проблему (жёлтый «!»)."""
+    devices = _ps_json(_PS_PROBLEM, timeout=120)
+    result = []
+    for device in devices:
+        hwids = device.get("HardwareIds") or []
+        if isinstance(hwids, str):
+            hwids = [hwids]
+        device["HardwareIds"] = [str(hwid) for hwid in hwids if hwid]
+        result.append(device)
+    return result
+
+
+def find_catalog_package(hwid: str) -> dict | None:
+    """Ищет в Microsoft Update Catalog самый свежий x64-пакет под конкретный HWID."""
+    import catalog_client
+
+    try:
+        rows = catalog_client.search(hwid)[:12]
+    except Exception:
+        return None
+    best = None
+    for row in rows:
+        try:
+            info = catalog_client.details(row.guid)
+        except Exception:
+            continue
+        if info.get("arch") and info["arch"] != "AMD64":
+            continue
+        if not any(hwid.lower() in candidate for candidate in info["hwids"]):
+            continue
+        candidate = {
+            "guid": row.guid,
+            "title": row.title,
+            "version": row.version,
+            "date": row.date,
+            "date_obj": row.date_obj,
+            "hwids": info["hwids"],
+        }
+        if best is None or candidate["date_obj"] > best["date_obj"]:
+            best = candidate
+    return best
+
+
+def install_cab(cab: Path) -> tuple[bool, str]:
+    """Распаковывает скачанный .cab во временную папку и ставит через pnputil."""
+    scratch = BASE_DIR / ".cache" / "install"
+    shutil.rmtree(scratch, ignore_errors=True)
+    scratch.mkdir(parents=True, exist_ok=True)
+    try:
+        expand_cab(cab, scratch)
+        return install_from_folder(scratch)
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
 
 
 def open_path(path: Path) -> None:

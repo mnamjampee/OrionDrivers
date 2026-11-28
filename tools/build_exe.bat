@@ -9,14 +9,14 @@ python -m pip install --target ".build\pyi" --disable-pip-version-check pyinstal
 echo [2/3] Собираю exe ...
 set PYTHONPATH=%CD%\.build\pyi
 python -m PyInstaller --noconfirm --onefile --windowed ^
-    --name "OrionDrivers_v1.1.0" ^
+    --name "OrionDrivers_v1.2.0" ^
     --icon "app\assets\app.ico" ^
     --add-data "app\catalog.json;app" ^
     --add-data "drivers_pack;drivers_pack" ^
     --distpath "dist" --workpath ".build\work" --specpath ".build" ^
     "app\main.py" || goto :error
 
-echo [3/3] Готово: dist\OrionDrivers_v1.1.0.exe
+echo [3/3] Готово: dist\OrionDrivers_v1.2.0.exe
 pause
 exit /b 0
 

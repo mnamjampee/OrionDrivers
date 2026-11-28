@@ -19,7 +19,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ZIP_NAME = "OrionDrivers_v%s-portable.zip"
+ZIP_NAME = "OrionDrivers_%s-portable.zip"
 API = "https://api.github.com"
 UA = "OrionDrivers-publisher"
 
