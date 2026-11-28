@@ -4,7 +4,9 @@
 Всё лежит внутри программы: скачали один раз на компьютер с интернетом, перенесли на
 флешке на ноутбук — и ставите драйверы там, где сети нет вообще.
 
-**Разработчик:** [OrionLab — t.me/orionlabapp](https://t.me/orionlabapp)
+**Разработчик:** [OrionLab — t.me/orionlabapp](https://t.me/orionlabapp)  
+**Репозиторий:** [github.com/mnamjampee/OrionDrivers](https://github.com/mnamjampee/OrionDrivers)  
+**Скачать сборку:** [Releases](https://github.com/mnamjampee/OrionDrivers/releases)
 
 ![Окно программы](docs/screenshot.png)
 
