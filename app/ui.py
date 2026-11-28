@@ -46,8 +46,14 @@ class App(tk.Tk):
                  install_folder: bool = False) -> None:
         super().__init__()
         self.title("%s v%s" % (core.APP_NAME, core.APP_VERSION))
-        self.geometry("1060x680")
-        self.minsize(900, 560)
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+        width = min(1000, max(520, screen_w - 80))
+        height = min(660, max(380, screen_h - 100))
+        self.geometry("%dx%d+%d+%d" % (width, height, max(0, (screen_w - width) // 2),
+                                       max(0, (screen_h - height) // 2)))
+        self.minsize(520, 400)
+        self._last_width = 0
 
         self.settings = core.load_settings()
         self.theme = self.settings.get("theme", "light")
@@ -73,6 +79,8 @@ class App(tk.Tk):
         self._build_style()
         self._build_ui()
         self.configure(bg=self.palette["bg"])
+        self.bind("<Configure>", self._on_resize)
+        self.after(150, lambda: self._apply_wrap(self.winfo_width(), self.winfo_height()))
         self.after(100, self._poll)
         self.after(200, self.refresh_devices)
 
@@ -86,6 +94,43 @@ class App(tk.Tk):
             self.after(900, self.install_dongle)
         if install_folder:
             self.after(900, self.install_from_folder)
+
+    def _on_resize(self, event) -> None:
+        """Подстраивает окно под маленькие экраны: переносы и компактный режим."""
+        if event.widget is self:
+            self._apply_wrap(event.width, event.height)
+
+    def _apply_wrap(self, width: int, height: int | None = None) -> None:
+        if width <= 1:
+            return
+        height = height or self.winfo_height()
+        compact = height < 540
+        if compact != getattr(self, "_compact", None):
+            self._compact = compact
+            if compact:
+                self.main_hint.grid_remove()
+                self.secondary_hint.grid_remove()
+                self.subtitle.grid_remove()
+                self.empty_hint.pack_forget()
+                self.empty_check.configure(font=("Segoe UI", 22))
+                self.empty_check.pack_configure(pady=(8, 0))
+                self.dev_link.pack_forget()
+            else:
+                self.main_hint.grid()
+                self.secondary_hint.grid()
+                self.subtitle.grid()
+                self.empty_hint.pack(padx=16)
+                self.empty_check.configure(font=("Segoe UI", 34))
+                self.empty_check.pack_configure(pady=(70, 0))
+                self.dev_link.pack(side="right", padx=(0, 12))
+        if width == self._last_width:
+            return
+        self._last_width = width
+        wrap = max(240, width - 70)
+        for label in (self.main_hint, self.secondary_hint):
+            label.configure(wraplength=wrap)
+        self.summary.configure(wraplength=max(180, width - 320))
+        self.empty_hint.configure(wraplength=max(180, width - 80))
 
     # ------------------------------------------------------------------ стиль
     def _build_style(self) -> None:
@@ -152,9 +197,10 @@ class App(tk.Tk):
         head.grid(row=0, column=0, sticky="ew")
         head.columnconfigure(0, weight=1)
         ttk.Label(head, text="%s" % core.APP_NAME, style="Title.TLabel").grid(row=0, column=0, sticky="w")
-        ttk.Label(head, text="v%s · одна кнопка для устройств без драйвера и три помощника"
-                  % core.APP_VERSION,
-                  style="Sub.TLabel").grid(row=1, column=0, sticky="w")
+        self.subtitle = ttk.Label(
+            head, text="v%s · одна кнопка для устройств без драйвера и три помощника"
+            % core.APP_VERSION, style="Sub.TLabel")
+        self.subtitle.grid(row=1, column=0, sticky="w")
         self.menu_btn = ttk.Button(head, text="Меню", width=8, command=self.open_menu)
         self.menu_btn.grid(row=0, column=1, rowspan=2, padx=(8, 0))
         ttk.Button(head, text="Обновить", command=self.refresh_devices).grid(
@@ -175,7 +221,8 @@ class App(tk.Tk):
         card.columnconfigure(0, weight=1)
         card.rowconfigure(0, weight=1)
         columns = ("name", "state", "driver", "action")
-        self.tree = ttk.Treeview(card, columns=columns, show="headings", selectmode="extended")
+        self.tree = ttk.Treeview(card, columns=columns, show="headings", selectmode="extended",
+                                 height=4)
         for key, title, width in (("name", "Устройство", 430), ("state", "Состояние", 140),
                                   ("driver", "Драйвер", 190), ("action", "Что будет сделано", 240)):
             self.tree.heading(key, text=title, anchor="w")
@@ -190,13 +237,17 @@ class App(tk.Tk):
 
         self.empty_frame = ttk.Frame(card)
         self.empty_frame.grid(row=0, column=0, sticky="nsew")
-        ttk.Label(self.empty_frame, text="✓", font=("Segoe UI", 34),
-                  foreground="#15803d", background="#ffffff").pack(pady=(70, 0))
+        self.empty_check = ttk.Label(self.empty_frame, text="✓", font=("Segoe UI", 34),
+                                     foreground="#15803d", background="#ffffff")
+        self.empty_check.pack(pady=(70, 0))
         ttk.Label(self.empty_frame, text="Все устройства с драйверами",
                   style="Title.TLabel").pack(pady=(4, 6))
-        ttk.Label(self.empty_frame, text="Нажмите «Установить драйверы», если нужно проверить "
-                                         "ещё раз,\nили включите «Показать установленные устройства».",
-                  style="Muted.TLabel", justify="center").pack()
+        self.empty_hint = ttk.Label(
+            self.empty_frame,
+            text="Нажмите «Установить драйверы», если нужно проверить ещё раз, "
+                 "или включите «Показать установленные устройства».",
+            style="Muted.TLabel", justify="center")
+        self.empty_hint.pack(padx=16)
         self.empty_frame.grid_remove()
 
         actions = ttk.Frame(outer)
@@ -206,9 +257,11 @@ class App(tk.Tk):
         self.install_btn = ttk.Button(actions, text="Установить драйверы", style="Big.TButton",
                                       command=self.install_all)
         self.install_btn.grid(row=0, column=0, sticky="ew")
-        ttk.Label(actions, text="для всех устройств без драйвера: сначала из встроенного пакета "
-                                "(работает без интернета), потом из каталога Microsoft",
-                  style="Muted.TLabel").grid(row=1, column=0, sticky="w", pady=(2, 10))
+        self.main_hint = ttk.Label(actions,
+                                   text="для всех устройств без драйвера: сначала из встроенного "
+                                        "пакета (без интернета), потом из каталога Microsoft",
+                                   style="Muted.TLabel", justify="left")
+        self.main_hint.grid(row=1, column=0, sticky="w", pady=(2, 10))
 
         secondary = ttk.Frame(actions)
         secondary.grid(row=2, column=0, sticky="ew")
@@ -222,11 +275,12 @@ class App(tk.Tk):
         self.folder_btn = ttk.Button(secondary, text="Загрузить из папки",
                                      command=self.install_from_folder)
         self.folder_btn.grid(row=0, column=2, sticky="ew")
-        ttk.Label(actions, text="свисток — драйвер подключённому USB-адаптеру · "
-                                "флешка — сохранить драйверы на носитель · "
-                                "папка — поставить все .inf из папки программы",
-                  style="Muted.TLabel", wraplength=980, justify="left").grid(
-            row=3, column=0, sticky="w", pady=(4, 0))
+        self.secondary_hint = ttk.Label(actions,
+                                        text="свисток — драйвер подключённому USB-адаптеру · "
+                                             "флешка — сохранить драйверы на носитель · "
+                                             "папка — поставить все .inf из папки программы",
+                                        style="Muted.TLabel", justify="left")
+        self.secondary_hint.grid(row=3, column=0, sticky="w", pady=(4, 0))
 
         progress_row = ttk.Frame(outer)
         progress_row.grid(row=4, column=0, sticky="ew", pady=(2, 6))

@@ -1,4 +1,4 @@
-# OrionDrivers v1.6.0
+# OrionDrivers v1.7.0
 
 Офлайн-набор драйверов для USB-LAN и USB Wi-Fi адаптеров с графической оболочкой.
 Всё лежит внутри программы: скачали один раз на компьютер с интернетом, перенесли на
@@ -15,6 +15,14 @@
 Типовая ситуация: есть Type-C хаб с RJ-45 (или USB-свисток Wi-Fi), а на ноутбуке
 Windows 11 не видит адаптер и не может скачать драйвер, потому что интернета нет.
 Программа решает это без интернета на целевой машине.
+
+## Маленькие экраны
+
+Окно само подстраивается под разрешение: по умолчанию не больше 1000×660 и всегда
+меньше экрана, минимальный размер — 520×400. На высоте меньше 540 px включается
+компактный режим: скрываются подписи и подзаголовок, остаются заголовок, список,
+кнопки и строка состояния. Так что even на 640×480 (например, когда нет драйвера
+видеокарты) кнопки видны и нажимаются.
 
 ## Как пользоваться
 
@@ -72,7 +80,7 @@ Windows 11 не видит адаптер и не может скачать др
 
 ```
 OrionDrivers\
-├─ OrionDrivers_v1.6.0.exe   ← готовая программа
+├─ OrionDrivers_v1.7.0.exe   ← готовая программа
 ├─ _internal\                ← среда выполнения + встроенные каталог и драйверы
 ├─ Запустить.bat             ← запуск из исходников (нужен Python), в архив не входит
 ├─ app\                      ← исходники (Python + Tkinter) и catalog.json
@@ -85,11 +93,11 @@ OrionDrivers\
 └─ README.md
 ```
 
-**Важно:** на другой компьютер переносите папку целиком (`OrionDrivers_v1.6.0.exe` +
+**Важно:** на другой компьютер переносите папку целиком (`OrionDrivers_v1.7.0.exe` +
 `_internal`), а не один exe — внутри `_internal` лежат все драйверы.
-Удобнее всего скопировать весь `OrionDrivers_v1.6.0` на флешку и запускать exe прямо с неё.
+Удобнее всего скопировать весь `OrionDrivers_v1.7.0` на флешку и запускать exe прямо с неё.
 
-Готовый архив для переноса: `OrionDrivers_v1.6.0-portable.zip` (exe + `_internal` +
+Готовый архив для переноса: `OrionDrivers_v1.7.0-portable.zip` (exe + `_internal` +
 README и CHANGELOG). Исходники и `Запустить.bat` в него не входят — в архиве .bat не нужен.
 
 ## Добавить свой драйвер
@@ -104,9 +112,9 @@ README и CHANGELOG). Исходники и `Запустить.bat` в него
 workflow и имя архива. После любых изменений:
 
 ```bat
-python tools\bump_version.py --patch     :: 1.6.0 -> 1.1.1 (bugfix)
-python tools\bump_version.py --minor     :: 1.6.0 -> 1.6.0 (новые драйверы/функции)
-python tools\bump_version.py --major     :: 1.6.0 -> 2.0.0 (несовместимые изменения)
+python tools\bump_version.py --patch     :: 1.7.0 -> 1.1.1 (bugfix)
+python tools\bump_version.py --minor     :: 1.7.0 -> 1.7.0 (новые драйверы/функции)
+python tools\bump_version.py --major     :: 1.7.0 -> 2.0.0 (несовместимые изменения)
 tools\build_exe.bat                      :: собрать OrionDrivers_v<версия>.exe
 python tools\publish_release.py          :: коммит, тег v<версия>, GitHub Release
 ```
@@ -119,7 +127,7 @@ python tools\publish_release.py          :: коммит, тег v<версия>
 python tools\build_catalog.py            :: обновить драйверы из каталога Microsoft
 python tools\build_catalog.py --only rtl8153 --force
 python tools\self_test.py                :: проверка логики
-tools\build_exe.bat                      :: сборка OrionDrivers_v1.6.0.exe
+tools\build_exe.bat                      :: сборка OrionDrivers_v1.7.0.exe
 ```
 
 ## Ограничения
