@@ -1,0 +1,18 @@
+{
+  "id": "ax88772",
+  "name": "ASIX AX88772 / 88772A / 88772B / 88772D",
+  "chip": "AX88772",
+  "kind": "LAN",
+  "speed": "100 Мбит/с",
+  "hwids": [
+    "USB\\VID_0B95&PID_7720",
+    "USB\\VID_0B95&PID_772A",
+    "USB\\VID_0B95&PID_772B",
+    "USB\\VID_0B95&PID_772D"
+  ],
+  "note": "Старые и дешёвые 100-мегабитные адаптеры, часто в ТВ-приставках и доках.",
+  "vendor_url": "https://www.asix.com.tw/en/product/USBEthernet",
+  "bundled": false,
+  "status": "нет WHQL-пакета",
+  "files": []
+}

@@ -1,0 +1,550 @@
+"""OrionDrivers: логика пакета драйверов — каталог, папки, распаковка, установка, экспорт."""
+
+from __future__ import annotations
+
+import ctypes
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+APP_NAME = "OrionDrivers"
+APP_VERSION = "1.0.0"
+DEVELOPER_NAME = "OrionLab"
+DEVELOPER_URL = "https://t.me/orionlabapp"
+
+CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+
+APP_DIR = Path(__file__).resolve().parent
+IS_FROZEN = bool(getattr(sys, "frozen", False))
+RES_DIR = Path(getattr(sys, "_MEIPASS", APP_DIR))
+BASE_DIR = (Path(sys.executable).resolve().parent if IS_FROZEN else APP_DIR.parent)
+
+CATALOG_CANDIDATES = [RES_DIR / "app" / "catalog.json", RES_DIR / "catalog.json", APP_DIR / "catalog.json"]
+PACK_DIR = RES_DIR / "drivers_pack"
+SAVED_DIR = BASE_DIR / "Drivers"
+
+
+# ---------------------------------------------------------------------------
+# Модель
+# ---------------------------------------------------------------------------
+@dataclass
+class Driver:
+    id: str
+    name: str
+    chip: str
+    kind: str
+    speed: str = ""
+    hwids: list[str] = field(default_factory=list)
+    note: str = ""
+    vendor_url: str = ""
+    bundled: bool = False
+    driver_version: str = ""
+    driver_date: str = ""
+    files: list[str] = field(default_factory=list)
+    size_bytes: int = 0
+    unpacked_bytes: int = 0
+    user: bool = False
+
+    @property
+    def folder_name(self) -> str:
+        return safe_folder(self.name)
+
+    @property
+    def pack_file(self) -> Path | None:
+        for rel in self.files:
+            for root in (RES_DIR, BASE_DIR, APP_DIR):
+                path = root / rel
+                if path.exists():
+                    return path
+        return None
+
+    @property
+    def has_pack(self) -> bool:
+        return self.bundled and self.pack_file is not None
+
+    @property
+    def saved_path(self) -> Path:
+        return SAVED_DIR / self.folder_name
+
+
+@dataclass
+class SavedInfo:
+    path: Path
+    files: int
+    bytes: int
+
+    @property
+    def human_size(self) -> str:
+        return human_bytes(self.bytes)
+
+
+def safe_folder(name: str) -> str:
+    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "-", name)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" .-")
+    return cleaned or "driver"
+
+
+def icon_path() -> Path | None:
+    for path in (RES_DIR / "app" / "assets" / "app.ico",
+                 APP_DIR / "assets" / "app.ico",
+                 BASE_DIR / "app" / "assets" / "app.ico"):
+        if path.exists():
+            return path
+    return None
+
+
+def human_bytes(value: int) -> str:
+    for unit in ("Б", "КБ", "МБ", "ГБ"):
+        if value < 1024 or unit == "ГБ":
+            return "%.0f %s" % (value, unit) if unit == "Б" else "%.1f %s" % (value, unit)
+        value /= 1024.0
+    return "%.1f ГБ" % value
+
+
+def load_catalog() -> list[Driver]:
+    ordered: list[str] = []
+    items: dict[str, dict] = {}
+    for path in CATALOG_CANDIDATES:
+        if not path.exists():
+            continue
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for item in data.get("entries", []):
+            if item["id"] not in items:
+                ordered.append(item["id"])
+            items[item["id"]] = item
+        break
+    for item in load_user_entries():
+        if item["id"] not in items:
+            ordered.append(item["id"])
+        items[item["id"]] = item
+    return [Driver(**{k: v for k, v in items[i].items() if k in Driver.__dataclass_fields__})
+            for i in ordered]
+
+
+# ---------------------------------------------------------------------------
+# Папки и файлы
+# ---------------------------------------------------------------------------
+def scan_saved() -> dict[str, SavedInfo]:
+    result: dict[str, SavedInfo] = {}
+    if not SAVED_DIR.exists():
+        return result
+    for folder in SAVED_DIR.iterdir():
+        if not folder.is_dir():
+            continue
+        files = [f for f in folder.rglob("*") if f.is_file()]
+        total = sum(f.stat().st_size for f in files)
+        result[folder.name] = SavedInfo(folder, len(files), total)
+    return result
+
+
+def expand_cab(cab: Path, dest: Path) -> None:
+    dest.mkdir(parents=True, exist_ok=True)
+    expand = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "expand.exe"
+    proc = subprocess.run([str(expand), str(cab), "-F:*", str(dest) + os.sep],
+                          capture_output=True, text=True, creationflags=CREATE_NO_WINDOW)
+    if proc.returncode != 0:
+        raise RuntimeError("expand.exe вернул %s: %s" % (proc.returncode, (proc.stderr or proc.stdout).strip()))
+
+
+INFO_TEMPLATE = """\
+Модель / чип : {name}
+Чипсет      : {chip}
+Тип         : {kind} {speed}
+HWID        : {hwids}
+Версия      : {version}
+Дата        : {date}
+Источник    : Microsoft Update Catalog (WHQL)
+
+Установка вручную:
+  1. Диспетчер устройств -> неизвестное устройство -> Обновить драйвер
+  2. "Найти драйверы на этом компьютере" -> эта папка -> включая вложенные папки
+Либо из командной строки от администратора:
+  pnputil /add-driver "{folder}\\*.inf" /subdirs /install
+"""
+
+
+def save_driver(driver: Driver) -> SavedInfo:
+    """Распаковывает драйвер из пакета в Drivers/<Модель>/."""
+    pack = driver.pack_file
+    if pack is None:
+        raise RuntimeError("в пакете нет файла драйвера для «%s»" % driver.name)
+    target = driver.saved_path
+    target.mkdir(parents=True, exist_ok=True)
+    expand_cab(pack, target)
+    (target / "О_драйвере.txt").write_text(
+        INFO_TEMPLATE.format(
+            name=driver.name, chip=driver.chip, kind=driver.kind, speed=driver.speed,
+            hwids=", ".join(driver.hwids),
+            version=driver.driver_version or "—", date=driver.driver_date or "—",
+            folder=target,
+        ),
+        encoding="utf-8-sig",
+    )
+    files = [f for f in target.rglob("*") if f.is_file()]
+    return SavedInfo(target, len(files), sum(f.stat().st_size for f in files))
+
+
+def export_folder(src: Path, dest_root: Path, progress=None) -> Path:
+    """Копирует папку с драйвером, сообщая прогресс: progress(байт_готово, всего)."""
+    dest_root.mkdir(parents=True, exist_ok=True)
+    target = dest_root / src.name
+    if target.exists():
+        shutil.rmtree(target)
+    files = [(p, p.relative_to(src)) for p in src.rglob("*") if p.is_file()]
+    total = sum(p.stat().st_size for p, _rel in files)
+    done = 0
+    target.mkdir(parents=True, exist_ok=True)
+    for source, rel in files:
+        dest_file = target / rel
+        dest_file.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, dest_file)
+        done += source.stat().st_size
+        if progress:
+            progress(done, total)
+    return target
+
+
+# ---------------------------------------------------------------------------
+# Объёмы и свободное место
+# ---------------------------------------------------------------------------
+def dir_size(path: Path) -> int:
+    if not path or not path.exists():
+        return 0
+    return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+
+
+def disk_free(path: Path) -> int:
+    probe = Path(path)
+    while not probe.exists() and probe != probe.parent:
+        probe = probe.parent
+    try:
+        return shutil.disk_usage(str(probe)).free
+    except OSError:
+        return 0
+
+
+def unpacked_estimate(driver: Driver) -> int:
+    if driver.unpacked_bytes:
+        return driver.unpacked_bytes
+    return int(driver.size_bytes * 2.4) if driver.size_bytes else 0
+
+
+# ---------------------------------------------------------------------------
+# Пользовательский каталог: докачанные из Microsoft Update
+# ---------------------------------------------------------------------------
+USER_CATALOG = BASE_DIR / "catalog_user.json"
+USER_PACK_DIR = BASE_DIR / "drivers_user"
+
+
+def load_user_entries() -> list[dict]:
+    if not USER_CATALOG.exists():
+        return []
+    try:
+        data = json.loads(USER_CATALOG.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    return data.get("entries", []) if isinstance(data, dict) else []
+
+
+def _save_user_entries(entries: list[dict]) -> None:
+    USER_CATALOG.write_text(
+        json.dumps({"schema": 1, "entries": entries}, ensure_ascii=False, indent=2),
+        encoding="utf-8")
+
+
+def add_user_driver(item: dict, cab: Path) -> None:
+    folder = USER_PACK_DIR / item["id"]
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / (item["id"] + ".cab")
+    shutil.copy2(cab, target)
+    item["files"] = [str(target.relative_to(BASE_DIR)).replace("\\", "/")]
+    item["size_bytes"] = target.stat().st_size
+    item["bundled"] = True
+    item["user"] = True
+    entries = [e for e in load_user_entries() if e.get("id") != item["id"]]
+    entries.append(item)
+    _save_user_entries(entries)
+
+
+def remove_user_driver(driver_id: str) -> None:
+    _save_user_entries([e for e in load_user_entries() if e.get("id") != driver_id])
+    shutil.rmtree(USER_PACK_DIR / driver_id, ignore_errors=True)
+
+
+def _inf_text(folder: Path) -> str:
+    chunks = []
+    for inf in folder.rglob("*.inf"):
+        raw = inf.read_bytes()
+        for enc in ("utf-16", "utf-8", "cp1251", "mbcs"):
+            try:
+                chunks.append(raw.decode(enc))
+                break
+            except UnicodeDecodeError:
+                continue
+    return "\n".join(chunks)
+
+
+def verify_cab(cab: Path, hwids: list[str]) -> bool:
+    scratch = BASE_DIR / ".cache" / "cabcheck"
+    shutil.rmtree(scratch, ignore_errors=True)
+    scratch.mkdir(parents=True, exist_ok=True)
+    try:
+        expand_cab(cab, scratch)
+        text = _inf_text(scratch).lower()
+        if "ntamd64" not in text:
+            return False
+        return any(hwid.lower() in text for hwid in hwids)
+    except Exception:
+        return False
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+# ---------------------------------------------------------------------------
+# Система: права, установка, подключённые устройства
+# ---------------------------------------------------------------------------
+def is_admin() -> bool:
+    try:
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
+def relaunch_elevated(extra_args: list[str]) -> None:
+    if IS_FROZEN:
+        exe = sys.executable
+        params = subprocess.list2cmdline(extra_args)
+    else:
+        exe = sys.executable
+        params = subprocess.list2cmdline([str(APP_DIR / "main.py")] + extra_args)
+    ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, params, str(BASE_DIR), 1)
+
+
+def install_from_folder(folder: Path) -> tuple[bool, str]:
+    infs = list(folder.rglob("*.inf"))
+    if not infs:
+        return False, "в папке нет .inf — устанавливать нечего"
+    proc = subprocess.run(["pnputil", "/add-driver", str(folder / "*.inf"), "/subdirs", "/install"],
+                          capture_output=True, text=True, creationflags=CREATE_NO_WINDOW)
+    output = (proc.stdout or "") + (proc.stderr or "")
+    ok = proc.returncode == 0
+    return ok, output.strip() or ("код возврата %s" % proc.returncode)
+
+
+def install_driver(driver: Driver) -> tuple[bool, str]:
+    """Ставит драйвер на этот ПК: сначала из сохранённой папки, иначе из пакета."""
+    if driver.saved_path.exists() and any(driver.saved_path.rglob("*.inf")):
+        return install_from_folder(driver.saved_path)
+    pack = driver.pack_file
+    if pack is None:
+        return False, "драйвера нет ни в папке, ни в пакете"
+    tmp = Path(tempfile.mkdtemp(prefix="drv-"))
+    try:
+        expand_cab(pack, tmp)
+        return install_from_folder(tmp)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+_PNP_SCRIPT = (
+    "Get-CimInstance Win32_PnPEntity | "
+    "Where-Object { $_.PNPDeviceID -like 'USB\\VID_*' } | "
+    "Select-Object Name,PNPDeviceID,ConfigManagerErrorCode | ConvertTo-Json -Compress"
+)
+
+
+def detect_usb_devices() -> list[dict]:
+    try:
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", _PNP_SCRIPT],
+            capture_output=True, text=True, creationflags=CREATE_NO_WINDOW, timeout=40,
+        )
+        raw = (proc.stdout or "").strip()
+        if not raw:
+            return []
+        data = json.loads(raw)
+        return data if isinstance(data, list) else [data]
+    except Exception:
+        return []
+
+
+def match_devices(drivers: list[Driver], devices: list[dict]) -> dict[str, dict]:
+    found: dict[str, dict] = {}
+    for driver in drivers:
+        for device in devices:
+            pnp = str(device.get("PNPDeviceID") or "").lower()
+            if not pnp:
+                continue
+            for hwid in driver.hwids:
+                # hwid в каталоге: "USB\VID_0BDA&PID_8153"
+                parts = hwid.lower().split("&")
+                if all(p in pnp for p in parts if "vid_" in p or "pid_" in p):
+                    found[driver.id] = device
+                    break
+            if driver.id in found:
+                break
+    return found
+
+
+def measure_unpacked(cab: Path) -> int:
+    """Сколько файлов драйвера займут на диске после распаковки."""
+    scratch = BASE_DIR / ".cache" / "measure"
+    shutil.rmtree(scratch, ignore_errors=True)
+    scratch.mkdir(parents=True, exist_ok=True)
+    try:
+        expand_cab(cab, scratch)
+        return sum(f.stat().st_size for f in scratch.rglob("*") if f.is_file())
+    except Exception:
+        return 0
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+# ---------------------------------------------------------------------------
+# Установленные драйверы и экспорт из системы
+# ---------------------------------------------------------------------------
+def _ps_json(script: str, timeout: int = 40) -> list[dict]:
+    try:
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            capture_output=True, text=True, creationflags=CREATE_NO_WINDOW, timeout=timeout)
+        raw = (proc.stdout or "").strip()
+        if not raw:
+            return []
+        data = json.loads(raw)
+        return data if isinstance(data, list) else [data]
+    except Exception:
+        return []
+
+
+def installed_net_drivers() -> list[dict]:
+    return _ps_json("Get-CimInstance Win32_PnPSignedDriver | "
+                    "Where-Object { $_.DeviceClass -eq 'Net' } | "
+                    "Select-Object DeviceName,DeviceID,DriverVersion,DriverProviderName,InfName | "
+                    "ConvertTo-Json -Compress")
+
+
+def parse_version(text: str) -> tuple:
+    parts = re.findall(r"\d+", text or "")
+    return tuple(int(x) for x in parts[:4])
+
+
+def is_newer(candidate: str, installed: str) -> bool:
+    left, right = parse_version(candidate), parse_version(installed)
+    if not left or not right:
+        return False
+    width = max(len(left), len(right))
+    left += (0,) * (width - len(left))
+    right += (0,) * (width - len(right))
+    return left > right
+
+
+def match_installed(drivers: list, installed: list[dict]) -> dict[str, dict]:
+    found: dict[str, dict] = {}
+    for driver in drivers:
+        for device in installed:
+            dev_id = str(device.get("DeviceID") or "").lower()
+            if not dev_id:
+                continue
+            for hwid in driver.hwids:
+                parts = hwid.lower().split("&")
+                if all(p in dev_id for p in parts if "vid_" in p or "pid_" in p):
+                    found[driver.id] = device
+                    break
+            if driver.id in found:
+                break
+    return found
+
+
+def list_system_packages() -> list[dict]:
+    """Драйверы класса Net, установленные в системе (pnputil /enum-drivers).
+
+    Вывод pnputil локализован, поэтому подписи ищем по нескольким вариантам.
+    """
+    try:
+        proc = subprocess.run(["pnputil", "/enum-drivers"], capture_output=True,
+                              text=True, errors="replace", creationflags=CREATE_NO_WINDOW, timeout=60)
+    except Exception:
+        return []
+
+    def pick(fields: dict, *names: str) -> str:
+        for key, value in fields.items():
+            if any(name in key for name in names):
+                return value
+        return ""
+
+    text = (proc.stdout or "").replace("\r\n", "\n")
+    packages = []
+    for block in text.split("\n\n"):
+        fields = {}
+        for line in block.splitlines():
+            if ":" not in line:
+                continue
+            key, _, value = line.partition(":")
+            fields[key.strip().lower()] = value.strip()
+        class_name = pick(fields, "class name", "имя класса", "класс").lower()
+        if class_name != "net":
+            continue
+        version_raw = pick(fields, "driver version", "версия драйвера")
+        date, _, version = version_raw.partition(" ")
+        packages.append({
+            "inf": pick(fields, "published name", "опубликованное имя"),
+            "original": pick(fields, "original name", "исходное имя"),
+            "provider": pick(fields, "provider name", "имя поставщика", "поставщик"),
+            "version": version.strip() or version_raw,
+            "date": date.strip(),
+            "signer": pick(fields, "signer name", "подписывающ"),
+        })
+    return packages
+
+
+def export_system_package(oem_inf: str, dest: Path) -> tuple[bool, str]:
+    dest.mkdir(parents=True, exist_ok=True)
+    proc = subprocess.run(["pnputil", "/export-driver", oem_inf, str(dest)],
+                          capture_output=True, text=True, errors="replace",
+                          creationflags=CREATE_NO_WINDOW, timeout=120)
+    output = ((proc.stdout or "") + (proc.stderr or "")).strip()
+    return proc.returncode == 0, output
+
+
+# ---------------------------------------------------------------------------
+# Настройки и журнал
+# ---------------------------------------------------------------------------
+SETTINGS_PATH = BASE_DIR / "settings.json"
+LOG_DIR = BASE_DIR / "logs"
+LOG_PATH = LOG_DIR / "orion.log"
+
+
+def load_settings() -> dict:
+    try:
+        return json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def save_settings(data: dict) -> None:
+    try:
+        SETTINGS_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def log_line(text: str) -> None:
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y-%m-%d %H:%M:%S")
+        with LOG_PATH.open("a", encoding="utf-8") as handle:
+            handle.write("%s  %s\n" % (stamp, text))
+    except OSError:
+        pass
+
+
+def open_path(path: Path) -> None:
+    os.startfile(str(path))  # noqa: S606

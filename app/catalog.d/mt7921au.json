@@ -1,0 +1,15 @@
+{
+  "id": "mt7921au",
+  "name": "MediaTek MT7921AU (Wi-Fi 6E)",
+  "chip": "MT7921AU",
+  "kind": "Wi-Fi",
+  "speed": "AX1800/AXE3000",
+  "hwids": [
+    "USB\\VID_0E8D&PID_7961"
+  ],
+  "note": "Современные USB Wi-Fi 6/6E свистки.",
+  "vendor_url": "https://www.mediatek.com/products/broadband-wifi",
+  "bundled": false,
+  "status": "нет WHQL-пакета",
+  "files": []
+}

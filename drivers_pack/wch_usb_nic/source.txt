@@ -1,0 +1,3 @@
+Экспорт из системы: pnputil /export-driver oem33.inf (wchusbnic.inf)
+Подпись: Microsoft Windows Hardware Compatibility Publisher
+Driver: WCH USB2.0 Ethernet Adapter 1.7.2025.7

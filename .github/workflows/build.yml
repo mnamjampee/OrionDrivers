@@ -1,0 +1,35 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyInstaller
+        run: pip install --disable-pip-version-check pyinstaller
+
+      - name: Build OrionDrivers
+        run: >
+          pyinstaller --noconfirm --onedir --windowed
+          --name OrionDrivers_v1.0.0
+          --icon app/assets/app.ico
+          --add-data "app/catalog.json;app"
+          --add-data "app/assets/app.ico;app/assets"
+          --add-data "drivers_pack;drivers_pack"
+          app/main.py
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OrionDrivers_v1.0.0
+          path: dist/OrionDrivers_v1.0.0

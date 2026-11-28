@@ -1,0 +1,4 @@
+Microsoft Update Catalog
+https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=593eb8dd-96b4-4c79-a202-f24c14a9bb0f
+https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2025/12/e3a8a20b-f298-4e5e-8761-27b18851e2d5_0dcd8bdef3f7b2cf61617b7383aa9469e31ca0be.cab
+Driver: Realtek Driver Update (1152.19.20.603) 1152.19.20.603

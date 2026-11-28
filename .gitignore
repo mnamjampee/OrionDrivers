@@ -1,0 +1,25 @@
+# Сборка и локальные данные
+__pycache__/
+*.py[cod]
+*.spec
+
+# Собранное приложение
+_internal/
+dist/
+.build/
+.tmp/
+.cache/
+
+# Результаты работы программы
+Drivers/
+logs/
+drivers_user/
+catalog_user.json
+settings.json
+crash.log
+selftest.txt
+save-test.txt
+szz*.tmp
+
+# Готовый exe не храним в git (собирается workflow или лежит в релизе)
+OrionDrivers_v1.0.0.exe

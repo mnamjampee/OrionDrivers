@@ -1,0 +1,31 @@
+{
+  "id": "wch_usb_nic",
+  "name": "WCH CH336 / CH339 / CH396 / CH397 (USB 2.0)",
+  "chip": "WCH CH336",
+  "kind": "LAN",
+  "speed": "100 Мбит/с",
+  "hwids": [
+    "USB\\VID_1A86&PID_5394",
+    "USB\\VID_1A86&PID_5395",
+    "USB\\VID_1A86&PID_5396",
+    "USB\\VID_1A86&PID_5397",
+    "USB\\VID_1A86&PID_8339",
+    "USB\\VID_1A86&PID_E394",
+    "USB\\VID_1A86&PID_E395",
+    "USB\\VID_1A86&PID_E396",
+    "USB\\VID_1A86&PID_E397"
+  ],
+  "note": "Чип WCH в недорогих USB-хабах с RJ-45 (ваш хаб с Ozon, VID_1A86&PID_5394). Драйвер забран из системы через pnputil /export-driver, подписан WHQL.",
+  "vendor_url": "https://www.wch-ic.com/products/CH336.html",
+  "bundled": true,
+  "status": "ok",
+  "files": [
+    "drivers_pack/wch_usb_nic/wch_usb_nic.cab"
+  ],
+  "driver_version": "1.7.2025.7",
+  "driver_date": "10.07.2025",
+  "source_url": "",
+  "source_catalog": "",
+  "size_bytes": 38281,
+  "unpacked_bytes": 90752
+}

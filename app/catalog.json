@@ -1,0 +1,205 @@
+{
+  "schema": 1,
+  "generated": "2026-11-28",
+  "entries": [
+    {
+      "id": "rtl8153",
+      "name": "Realtek RTL8153 / 8153B / 8153C (+OEM)",
+      "chip": "RTL8153",
+      "kind": "LAN",
+      "speed": "1 Гбит/с",
+      "hwids": [
+        "USB\\VID_0BDA&PID_8153",
+        "USB\\VID_0BDA&PID_8053"
+      ],
+      "note": "Самый массовый чип USB-доков и Type-C хабов с RJ-45 (включая хаб с Ozon). Пакет содержит 57 ID — версии для Lenovo, Dell, HP, Samsung, ASUS и др.",
+      "vendor_url": "https://www.realtek.com/Download/List?cate_id=585",
+      "bundled": true,
+      "status": "ok",
+      "files": [
+        "drivers_pack/rtl8153/rtl8153.cab"
+      ],
+      "driver_version": "1153.22.20.113",
+      "driver_date": "1/13/2026",
+      "source_url": "https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/drvs/2026/06/22322636-c646-4ff2-aa3b-a8c9ead23edd_bcb8ca26676c360c54ec54eabfad70333ec4ac3e.cab",
+      "source_catalog": "https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=d1e32874-22eb-49fa-a987-dbd42bdcf3c3",
+      "size_bytes": 404230,
+      "unpacked_bytes": 2092368
+    },
+    {
+      "id": "rtl8152",
+      "name": "Realtek RTL8152B / RTL8154 (+OEM)",
+      "chip": "RTL8152B",
+      "kind": "LAN",
+      "speed": "100 Мбит/с",
+      "hwids": [
+        "USB\\VID_0BDA&PID_8152",
+        "USB\\VID_0BDA&PID_8050",
+        "USB\\VID_0BDA&PID_8052"
+      ],
+      "note": "Дешёвые хабы и переходники на 100 Мбит/с, в том числе OEM-версии.",
+      "vendor_url": "https://www.realtek.com/Download/List?cate_id=585",
+      "bundled": true,
+      "status": "ok",
+      "files": [
+        "drivers_pack/rtl8152/rtl8152.cab"
+      ],
+      "driver_version": "1152.19.20.603",
+      "driver_date": "6/2/2025",
+      "source_url": "https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2025/12/e3a8a20b-f298-4e5e-8761-27b18851e2d5_0dcd8bdef3f7b2cf61617b7383aa9469e31ca0be.cab",
+      "source_catalog": "https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=593eb8dd-96b4-4c79-a202-f24c14a9bb0f",
+      "size_bytes": 353724,
+      "unpacked_bytes": 1621622
+    },
+    {
+      "id": "wch_usb_nic",
+      "name": "WCH CH336 / CH339 / CH396 / CH397 (USB 2.0)",
+      "chip": "WCH CH336",
+      "kind": "LAN",
+      "speed": "100 Мбит/с",
+      "hwids": [
+        "USB\\VID_1A86&PID_5394",
+        "USB\\VID_1A86&PID_5395",
+        "USB\\VID_1A86&PID_5396",
+        "USB\\VID_1A86&PID_5397",
+        "USB\\VID_1A86&PID_8339",
+        "USB\\VID_1A86&PID_E394",
+        "USB\\VID_1A86&PID_E395",
+        "USB\\VID_1A86&PID_E396",
+        "USB\\VID_1A86&PID_E397"
+      ],
+      "note": "Чип WCH в недорогих USB-хабах с RJ-45 (ваш хаб с Ozon, VID_1A86&PID_5394). Драйвер забран из системы через pnputil /export-driver, подписан WHQL.",
+      "vendor_url": "https://www.wch-ic.com/products/CH336.html",
+      "bundled": true,
+      "status": "ok",
+      "files": [
+        "drivers_pack/wch_usb_nic/wch_usb_nic.cab"
+      ],
+      "driver_version": "1.7.2025.7",
+      "driver_date": "10.07.2025",
+      "source_url": "",
+      "source_catalog": "",
+      "size_bytes": 38281,
+      "unpacked_bytes": 90752
+    },
+    {
+      "id": "rtl8156",
+      "name": "Realtek RTL8156 / 8156B",
+      "chip": "RTL8156",
+      "kind": "LAN",
+      "speed": "2.5 Гбит/с",
+      "hwids": [
+        "USB\\VID_0BDA&PID_8156"
+      ],
+      "note": "USB-адаптеры 2.5GBase-T.",
+      "vendor_url": "https://www.realtek.com/Download/List?cate_id=585",
+      "bundled": false,
+      "status": "нет WHQL-пакета",
+      "files": []
+    },
+    {
+      "id": "ax88179",
+      "name": "ASIX AX88179 / AX88179A (+OEM)",
+      "chip": "AX88179",
+      "kind": "LAN",
+      "speed": "1 Гбит/с",
+      "hwids": [
+        "USB\\VID_0B95&PID_1790",
+        "USB\\VID_0B95&PID_1791",
+        "USB\\VID_0B95&PID_178A"
+      ],
+      "note": "Второй по популярности чип гигабитных USB-адаптеров (UGREEN, Vention, Baseus, Samsung, Lenovo). Пакет содержит 12 ID.",
+      "vendor_url": "https://www.asix.com.tw/en/product/USBEthernet",
+      "bundled": true,
+      "status": "ok",
+      "files": [
+        "drivers_pack/ax88179/ax88179.cab"
+      ],
+      "driver_version": "4.20.1.0",
+      "driver_date": "1/4/2026",
+      "source_url": "https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2026/03/19f8a06e-0304-4359-9ca7-a6804ede7420_8b55118da141c82b48d830e7faef445fa3456194.cab",
+      "source_catalog": "https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=591641c2-624c-472c-b3f0-79b3018064a7",
+      "size_bytes": 113541,
+      "unpacked_bytes": 379879
+    },
+    {
+      "id": "ax88772",
+      "name": "ASIX AX88772 / 88772A / 88772B / 88772D",
+      "chip": "AX88772",
+      "kind": "LAN",
+      "speed": "100 Мбит/с",
+      "hwids": [
+        "USB\\VID_0B95&PID_7720",
+        "USB\\VID_0B95&PID_772A",
+        "USB\\VID_0B95&PID_772B",
+        "USB\\VID_0B95&PID_772D"
+      ],
+      "note": "Старые и дешёвые 100-мегабитные адаптеры, часто в ТВ-приставках и доках.",
+      "vendor_url": "https://www.asix.com.tw/en/product/USBEthernet",
+      "bundled": false,
+      "status": "нет WHQL-пакета",
+      "files": []
+    },
+    {
+      "id": "rtl_wifi_usb",
+      "name": "Realtek USB Wi-Fi (8812AU / 8821AU / 8822BU / 8192EU)",
+      "chip": "RTL8812AU / RTL8821CU",
+      "kind": "Wi-Fi",
+      "speed": "N150…AC1300",
+      "hwids": [
+        "USB\\VID_0BDA&PID_8812",
+        "USB\\VID_0BDA&PID_8813",
+        "USB\\VID_0BDA&PID_8811",
+        "USB\\VID_0BDA&PID_B812",
+        "USB\\VID_0BDA&PID_C820",
+        "USB\\VID_0BDA&PID_C821",
+        "USB\\VID_0BDA&PID_8179",
+        "USB\\VID_0BDA&PID_818B"
+      ],
+      "note": "Один WHQL-пакет Realtek USB WLAN закрывает 219 ID: свистки TP-Link, ASUS, Netgear, D-Link, Mercusys и клоны на 8812AU/8821AU/8821CU/8822BU/8192EU.",
+      "vendor_url": "https://www.realtek.com/Download/List?cate_id=587",
+      "bundled": true,
+      "status": "ok",
+      "files": [
+        "drivers_pack/rtl_wifi_usb/rtl_wifi_usb.cab"
+      ],
+      "driver_version": "1030.52.1216.2025",
+      "driver_date": "1/9/2026",
+      "source_url": "https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/drvs/2026/05/86efaa68-eedd-4f13-bac7-c2477fd9c848_d5575eb1b0e04e33f29f9fd2e5de2040a032931d.cab",
+      "source_catalog": "https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=a28694d6-ed53-40b9-8fd4-853fb2e1bcc1",
+      "size_bytes": 3419470,
+      "unpacked_bytes": 17018451
+    },
+    {
+      "id": "mt7601u",
+      "name": "MediaTek MT7601U / MT7601",
+      "chip": "MT7601U",
+      "kind": "Wi-Fi",
+      "speed": "N150",
+      "hwids": [
+        "USB\\VID_0E8D&PID_7601",
+        "USB\\VID_148F&PID_7601"
+      ],
+      "note": "Очень дешёвые N150 свистки (Ralink).",
+      "vendor_url": "https://www.mediatek.com/products/broadband-wifi",
+      "bundled": false,
+      "status": "нет WHQL-пакета",
+      "files": []
+    },
+    {
+      "id": "mt7921au",
+      "name": "MediaTek MT7921AU (Wi-Fi 6E)",
+      "chip": "MT7921AU",
+      "kind": "Wi-Fi",
+      "speed": "AX1800/AXE3000",
+      "hwids": [
+        "USB\\VID_0E8D&PID_7961"
+      ],
+      "note": "Современные USB Wi-Fi 6/6E свистки.",
+      "vendor_url": "https://www.mediatek.com/products/broadband-wifi",
+      "bundled": false,
+      "status": "нет WHQL-пакета",
+      "files": []
+    }
+  ]
+}

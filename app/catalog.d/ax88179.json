@@ -1,0 +1,25 @@
+{
+  "id": "ax88179",
+  "name": "ASIX AX88179 / AX88179A (+OEM)",
+  "chip": "AX88179",
+  "kind": "LAN",
+  "speed": "1 Гбит/с",
+  "hwids": [
+    "USB\\VID_0B95&PID_1790",
+    "USB\\VID_0B95&PID_1791",
+    "USB\\VID_0B95&PID_178A"
+  ],
+  "note": "Второй по популярности чип гигабитных USB-адаптеров (UGREEN, Vention, Baseus, Samsung, Lenovo). Пакет содержит 12 ID.",
+  "vendor_url": "https://www.asix.com.tw/en/product/USBEthernet",
+  "bundled": true,
+  "status": "ok",
+  "files": [
+    "drivers_pack/ax88179/ax88179.cab"
+  ],
+  "driver_version": "4.20.1.0",
+  "driver_date": "1/4/2026",
+  "source_url": "https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2026/03/19f8a06e-0304-4359-9ca7-a6804ede7420_8b55118da141c82b48d830e7faef445fa3456194.cab",
+  "source_catalog": "https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=591641c2-624c-472c-b3f0-79b3018064a7",
+  "size_bytes": 113541,
+  "unpacked_bytes": 379879
+}

@@ -1,0 +1,24 @@
+{
+  "id": "rtl8153",
+  "name": "Realtek RTL8153 / 8153B / 8153C (+OEM)",
+  "chip": "RTL8153",
+  "kind": "LAN",
+  "speed": "1 Гбит/с",
+  "hwids": [
+    "USB\\VID_0BDA&PID_8153",
+    "USB\\VID_0BDA&PID_8053"
+  ],
+  "note": "Самый массовый чип USB-доков и Type-C хабов с RJ-45 (включая хаб с Ozon). Пакет содержит 57 ID — версии для Lenovo, Dell, HP, Samsung, ASUS и др.",
+  "vendor_url": "https://www.realtek.com/Download/List?cate_id=585",
+  "bundled": true,
+  "status": "ok",
+  "files": [
+    "drivers_pack/rtl8153/rtl8153.cab"
+  ],
+  "driver_version": "1153.22.20.113",
+  "driver_date": "1/13/2026",
+  "source_url": "https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/drvs/2026/06/22322636-c646-4ff2-aa3b-a8c9ead23edd_bcb8ca26676c360c54ec54eabfad70333ec4ac3e.cab",
+  "source_catalog": "https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=d1e32874-22eb-49fa-a987-dbd42bdcf3c3",
+  "size_bytes": 404230,
+  "unpacked_bytes": 2092368
+}

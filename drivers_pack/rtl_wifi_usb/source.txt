@@ -1,0 +1,4 @@
+Microsoft Update Catalog
+https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=a28694d6-ed53-40b9-8fd4-853fb2e1bcc1
+https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/drvs/2026/05/86efaa68-eedd-4f13-bac7-c2477fd9c848_d5575eb1b0e04e33f29f9fd2e5de2040a032931d.cab
+Driver: Realtek Semiconductor Corp. Driver Update (1030.52.1216.2025) 1030.52.1216.2025

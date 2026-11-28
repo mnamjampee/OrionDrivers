@@ -1,0 +1,15 @@
+{
+  "id": "rtl8156",
+  "name": "Realtek RTL8156 / 8156B",
+  "chip": "RTL8156",
+  "kind": "LAN",
+  "speed": "2.5 Гбит/с",
+  "hwids": [
+    "USB\\VID_0BDA&PID_8156"
+  ],
+  "note": "USB-адаптеры 2.5GBase-T.",
+  "vendor_url": "https://www.realtek.com/Download/List?cate_id=585",
+  "bundled": false,
+  "status": "нет WHQL-пакета",
+  "files": []
+}

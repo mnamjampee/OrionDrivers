@@ -1,0 +1,4 @@
+Microsoft Update Catalog
+https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=d1e32874-22eb-49fa-a987-dbd42bdcf3c3
+https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/drvs/2026/06/22322636-c646-4ff2-aa3b-a8c9ead23edd_bcb8ca26676c360c54ec54eabfad70333ec4ac3e.cab
+Driver: Realtek Net Driver Update (1153.22.20.113) 1153.22.20.113
