@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 APP_NAME = "OrionDrivers"
-APP_VERSION = "1.2.1"
+APP_VERSION = "1.3.0"
 DEVELOPER_NAME = "OrionLab"
 DEVELOPER_URL = "https://t.me/orionlabapp"
 
@@ -362,10 +362,7 @@ _PNP_SCRIPT = (
 
 def detect_usb_devices() -> list[dict]:
     try:
-        proc = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", _PNP_SCRIPT],
-            capture_output=True, text=True, creationflags=CREATE_NO_WINDOW, timeout=40,
-        )
+        proc = _run_ps(_PNP_SCRIPT, timeout=60)
         raw = (proc.stdout or "").strip()
         if not raw:
             return []
@@ -420,11 +417,20 @@ def measure_unpacked(cab: Path) -> int:
 # ---------------------------------------------------------------------------
 # Установленные драйверы и экспорт из системы
 # ---------------------------------------------------------------------------
-def _ps_json(script: str, timeout: int = 40) -> list[dict]:
+_PS_UTF8 = "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; "
+
+
+def _run_ps(script: str, timeout: int = 60) -> subprocess.CompletedProcess:
+    """Запускает PowerShell с выводом в UTF-8 (иначе кириллица превращается в кракозябры)."""
+    return subprocess.run(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", _PS_UTF8 + script],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        creationflags=CREATE_NO_WINDOW, timeout=timeout)
+
+
+def _ps_json(script: str, timeout: int = 60) -> list[dict]:
     try:
-        proc = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
-            capture_output=True, text=True, creationflags=CREATE_NO_WINDOW, timeout=timeout)
+        proc = _run_ps(script, timeout=timeout)
         raw = (proc.stdout or "").strip()
         if not raw:
             return []
@@ -565,6 +571,83 @@ _PS_PROBLEM = (
     "[pscustomobject]@{ Name=$_.FriendlyName; InstanceId=$_.InstanceId; Status=$_.Status; "
     "Class=$_.Class; Problem=$_.Problem; HardwareIds=@($ids) } } | ConvertTo-Json -Compress"
 )
+
+
+_PS_ENTITIES = (
+    "Get-CimInstance Win32_PnPEntity | "
+    "Where-Object { $_.PNPDeviceID -like 'USB\\*' -or $_.PNPDeviceID -like 'PCI\\*' "
+    "-or $_.PNPDeviceID -like 'HID\\*' -or $_.PNPDeviceID -like 'ACPI\\*' "
+    "-or $_.ConfigManagerErrorCode -ne 0 } | "
+    "Select-Object Name,PNPDeviceID,ConfigManagerErrorCode,Status | ConvertTo-Json -Compress"
+)
+
+_PS_SIGNED_ALL = (
+    "Get-CimInstance Win32_PnPSignedDriver | "
+    "Select-Object DeviceID,DriverVersion,DriverProviderName | ConvertTo-Json -Compress"
+)
+
+
+def all_devices() -> list[dict]:
+    """Все устройства ПК: проблемные сверху, установленные — в конце."""
+    entities = _ps_json(_PS_ENTITIES, 120)
+    drivers = {str(item.get("DeviceID") or "").upper(): item
+               for item in _ps_json(_PS_SIGNED_ALL, 150)}
+    result = []
+    for entity in entities:
+        device_id = str(entity.get("PNPDeviceID") or "")
+        error = int(entity.get("ConfigManagerErrorCode") or 0)
+        info = drivers.get(device_id.upper()) or {}
+        result.append({
+            "Name": entity.get("Name") or "Неизвестное устройство",
+            "DeviceID": device_id,
+            "Problem": error != 0,
+            "ErrorCode": error,
+            "Status": entity.get("Status") or "",
+            "DriverVersion": info.get("DriverVersion") or "",
+            "Provider": info.get("DriverProviderName") or "",
+        })
+    result.sort(key=lambda item: (not item["Problem"], item["Name"].lower()))
+    return result
+
+
+def device_hwids(instance_id: str) -> list[str]:
+    """Hardware IDs устройства: сначала через PnP, при отказе — из реестра Enum."""
+    instance_id = (instance_id or "").strip()
+    if not instance_id:
+        return []
+    safe = instance_id.replace("'", "''")
+
+    script = ("$d = (Get-PnpDeviceProperty -InstanceId '%s' "
+              "-KeyName 'DEVPKEY_Device_HardwareIds' -ErrorAction SilentlyContinue).Data; "
+              "ConvertTo-Json -Compress @($d)") % safe
+    hwids = _hwids_from_json(script)
+
+    if not hwids:
+        script = ("$p = 'HKLM:\\SYSTEM\\CurrentControlSet\\Enum\\%s'; "
+                  "if (Test-Path $p) { (Get-ItemProperty -Path $p -Name HardwareID "
+                  "-ErrorAction SilentlyContinue).HardwareID | ConvertTo-Json -Compress } "
+                  "else { '[]' }") % safe
+        hwids = _hwids_from_json(script)
+
+    result = []
+    for hwid in hwids:
+        cleaned = hwid.strip()
+        if cleaned and cleaned not in result:
+            result.append(cleaned)
+    return result
+
+
+def _hwids_from_json(script: str) -> list[str]:
+    try:
+        proc = _run_ps(script, timeout=60)
+        data = json.loads((proc.stdout or "").strip() or "[]")
+    except Exception:
+        return []
+    if isinstance(data, str):
+        data = [data]
+    if not isinstance(data, list):
+        return []
+    return [str(item) for item in data if item]
 
 
 def problem_devices() -> list[dict]:

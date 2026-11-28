@@ -173,7 +173,7 @@ class App(tk.Tk):
                   style="Sub.TLabel", wraplength=640, justify="left").grid(row=1, column=0, sticky="w")
         ttk.Button(head, text="Проверить адаптер", command=self.detect_devices).grid(
             row=0, column=1, rowspan=2, padx=(8, 0))
-        ttk.Button(head, text="Каталог Microsoft…", command=self.open_catalog).grid(
+        ttk.Button(head, text="Устройства и каталог…", command=self.open_devices).grid(
             row=0, column=2, rowspan=2, padx=(8, 0))
         ttk.Button(head, text="Из системы…", command=self.open_export).grid(
             row=0, column=3, rowspan=2, padx=(8, 0))
@@ -195,9 +195,7 @@ class App(tk.Tk):
                             values=["Все", "LAN", "Wi-Fi"])
         kind.grid(row=0, column=2, padx=(10, 0))
         kind.bind("<<ComboboxSelected>>", lambda _e: self.refresh())
-        ttk.Button(filters, text="Все устройства…", command=self.open_devices).grid(
-            row=0, column=3, padx=(10, 0))
-        ttk.Button(filters, text="Обновить", command=self.reload).grid(row=0, column=4, padx=(10, 0))
+        ttk.Button(filters, text="Обновить", command=self.reload).grid(row=0, column=3, padx=(10, 0))
 
         table_card = ttk.Frame(outer, style="Card.TFrame")
         table_card.grid(row=3, column=0, sticky="nsew", pady=(0, 10))
@@ -224,7 +222,7 @@ class App(tk.Tk):
         scroll = ttk.Scrollbar(table_card, orient="vertical", command=self.tree.yview)
         scroll.grid(row=0, column=1, sticky="ns")
         self.tree.configure(yscrollcommand=scroll.set)
-        self.tree.bind("<<TreeviewSelect>>", lambda _e: self.show_details())
+        self.tree.bind("<<TreeviewSelect>>", lambda _e: self._on_select())
         self.tree.bind("<Double-1>", lambda _e: self.open_selected_folder())
 
         bottom = ttk.Frame(outer)
@@ -253,12 +251,13 @@ class App(tk.Tk):
 
         actions = ttk.Frame(bottom, padding=(14, 0, 0, 0))
         actions.grid(row=0, column=1, sticky="ns")
-        ttk.Button(actions, text="Сохранить в папку программы", style="Accent.TButton",
-                   command=self.save_selected).pack(fill="x", pady=(0, 8))
-        ttk.Button(actions, text="Выгрузить на флешку…",
-                   command=self.export_selected).pack(fill="x", pady=(0, 8))
-        ttk.Button(actions, text="Установить на этом ПК",
-                   command=self.install_selected).pack(fill="x", pady=(0, 8))
+        self.export_btn = ttk.Button(actions, text="Выгрузить драйверы из системы\nна флешку…",
+                                     command=self.export_system_to_flash)
+        self.export_btn.pack(fill="x", pady=(0, 8))
+        self.install_btn = ttk.Button(actions, text="Установить на этом ПК",
+                                      command=self.install_selected, style="Accent.TButton")
+        self.install_btn.pack(fill="x", pady=(0, 8))
+        self.install_btn.state(["disabled"])
         ttk.Button(actions, text="Открыть папку модели",
                    command=self.open_selected_folder).pack(fill="x", pady=(0, 8))
         ttk.Button(actions, text="Сайт производителя",
@@ -372,6 +371,13 @@ class App(tk.Tk):
                  % (sum(1 for d in self.drivers if d.has_pack), human(pack_total),
                     len(self.saved), human(saved_total), len(self.installed),
                     human(core.disk_free(core.BASE_DIR))))
+        self._on_select()
+
+    def _on_select(self) -> None:
+        if self.current():
+            self.install_btn.state(["!disabled"])
+        else:
+            self.install_btn.state(["disabled"])
         self.show_details()
 
     def current(self) -> list[dict]:
@@ -383,11 +389,12 @@ class App(tk.Tk):
         self.details.delete("1.0", "end")
         if not items:
             self.details.insert("end", "Выберите устройство в списке слева.\n\n"
-                                      "1. «Сохранить в папку программы» — создаст папку с моделью\n"
-                                      "    и распакует туда все файлы драйвера (.inf, .sys, .cat).\n"
-                                      "2. «Выгрузить на флешку» — скопирует такие папки на носитель.\n"
-                                      "3. «Установить на этом ПК» — поставит драйвер через pnputil.\n"
-                                      "4. «Из системы…» — заберёт уже установленный драйвер в папку программы.\n\n"
+                                      "1. «Устройства и каталог…» — все устройства ПК и установка\n"
+                                      "    драйверов из каталога Windows.\n"
+                                      "2. «Выгрузить драйверы из системы на флешку…» — забрать\n"
+                                      "    установленные на этом ПК драйверы на носитель.\n"
+                                      "3. «Установить на этом ПК» — поставить выбранный драйвер из пакета.\n"
+                                      "4. «Из системы…» — выгрузить установленные пакеты в папку Drivers.\n\n"
                                       "Разработчик: t.me/orionlabapp")
             self.details.configure(state="disabled")
             return
@@ -533,86 +540,12 @@ class App(tk.Tk):
             done(result)
         self.refresh()
 
-    def save_selected(self) -> None:
-        items = [i for i in self.current() if i["driver"] and i["driver"].has_pack]
-        if not items:
-            messagebox.showinfo("Сохранить драйвер",
-                                "Выберите модель, у которой есть драйвер в пакете.\n\n"
-                                "Строки «нет» требуют файла от производителя.")
-            return
-        existing = [i for i in items if i["driver"].saved_path.exists()]
-        if existing and not messagebox.askyesno(
-                "Папка уже есть",
-                "Папки уже существуют:\n%s\n\nПерезаписать содержимое?"
-                % "\n".join("• " + i["driver"].folder_name for i in existing)):
-            return
-
-        def work(_emit):
-            report = []
-            for item in items:
-                self.events.put(("progress", 0, 0))
-                info = core.save_driver(item["driver"])
-                report.append("%s — %d файлов, %s" % (item["driver"].folder_name,
-                                                      info.files, info.human_size))
-            return report
-
-        self._run(work, lambda report: (self.log("Сохранено в папку программы:"),
-                                        [self.log("  " + line) for line in report]),
-                  "Распаковываю драйвер…")
-
-    def export_selected(self) -> None:
-        items = self.current()
-        if not items:
-            messagebox.showinfo("Выгрузить", "Сначала выберите модели в списке.")
-            return
-
-        sources = []
-        total_bytes = 0
-        for item in items:
-            if item["driver"] is not None:
-                path = item["driver"].saved_path
-                if not path.exists() and item["driver"].has_pack:
-                    core.save_driver(item["driver"])
-                if path.exists():
-                    sources.append((item["driver"].folder_name, path))
-                    total_bytes += core.dir_size(path)
-            elif item["path"]:
-                sources.append((item["path"].name, item["path"]))
-                total_bytes += core.dir_size(item["path"])
-        if not sources:
-            messagebox.showwarning("Выгрузить", "Нечего копировать: у выбранных моделей нет папок.")
-            return
-
-        dest = filedialog.askdirectory(title="Куда выгрузить папки с драйверами (например, на флешку)")
+    def export_system_to_flash(self) -> None:
+        """Экспорт установленных в системе драйверов на выбранный носитель."""
+        dest = filedialog.askdirectory(title="Куда выгрузить драйверы из системы (флешка)")
         if not dest:
             return
-        dest_path = Path(dest)
-        free = core.disk_free(dest_path)
-        if total_bytes > free:
-            messagebox.showerror("Мало места",
-                                 "Нужно %s, а свободно только %s.\n\nОсвободите место или "
-                                 "выберите другой носитель." % (human(total_bytes), human(free)))
-            return
-        if not messagebox.askyesno(
-                "Выгрузка",
-                "Папок: %d\nОбъём: %s\nСвободно на носителе: %s\n\nСкопировать?"
-                % (len(sources), human(total_bytes), human(free))):
-            return
-
-        def work(emit):
-            copied = []
-            for name, path in sources:
-                target = core.export_folder(path, dest_path, progress=emit)
-                copied.append("%s → %s" % (name, target))
-            return copied, total_bytes
-
-        def done(result):
-            copied, size = result
-            self.log("Выгружено %s в %s:" % (human(size), dest_path))
-            for line in copied:
-                self.log("  " + line)
-
-        self._run(work, done, "Копирую на носитель…")
+        SystemExportDialog(self, destination=Path(dest))
 
     def install_selected(self) -> None:
         items = self.current()
@@ -720,7 +653,7 @@ class App(tk.Tk):
         CatalogDialog(self, query)
 
     def open_devices(self) -> None:
-        DevicesDialog(self)
+        DevicesCatalogDialog(self)
 
     def open_export(self) -> None:
         if not core.is_admin():
@@ -966,23 +899,25 @@ class CatalogDialog(tk.Toplevel):
 
 
 class SystemExportDialog(tk.Toplevel):
-    """Экспорт установленных драйверов класса Net в папку Drivers."""
+    """Экспорт установленных в системе драйверов класса Net."""
 
-    def __init__(self, app: App) -> None:
+    def __init__(self, app: App, destination: Path | None = None) -> None:
         super().__init__(app)
         self.app = app
-        self.title("Драйверы из системы — экспорт в программу")
+        self.destination = destination
+        self.title("Драйверы из системы")
         self.geometry("880x520")
         self.transient(app)
         self.grab_set()
         self.packages: dict[str, dict] = {}
         self._events: queue.Queue = queue.Queue()
 
+        place = str(destination) if destination else str(core.SAVED_DIR)
         ttk.Label(self, text="Установленные в системе драйверы класса Net (pnputil /enum-drivers).",
                   padding=(14, 12, 14, 2)).pack(fill="x")
-        ttk.Label(self, text="Выбранные пакеты будут выгружены в Drivers\\<поставщик версия> "
-                             "и станут доступны как «своя папка».",
-                  style="Muted.TLabel", padding=(14, 0, 14, 8)).pack(fill="x")
+        ttk.Label(self, text="Выбранные пакеты будут выгружены в: %s" % place,
+                  style="Muted.TLabel", padding=(14, 0, 14, 8),
+                  wraplength=820, justify="left").pack(fill="x")
 
         body = ttk.Frame(self, padding=(14, 0, 14, 6))
         body.pack(fill="both", expand=True)
@@ -1002,8 +937,9 @@ class SystemExportDialog(tk.Toplevel):
         buttons = ttk.Frame(self, padding=(14, 8, 14, 12))
         buttons.pack(fill="x")
         ttk.Button(buttons, text="Закрыть", command=self.destroy).pack(side="right")
-        ttk.Button(buttons, text="Экспортировать в Drivers", style="Accent.TButton",
+        ttk.Button(buttons, text="Выгрузить", style="Accent.TButton",
                    command=self.export).pack(side="right", padx=(0, 8))
+        ttk.Button(buttons, text="Выбрать все", command=self.select_all).pack(side="left")
 
         self.after(100, self._poll)
         self.after(150, self.load)
@@ -1028,13 +964,16 @@ class SystemExportDialog(tk.Toplevel):
 
         threading.Thread(target=worker, daemon=True).start()
 
+    def select_all(self) -> None:
+        self.tree.selection_set(self.tree.get_children())
+
     def _fill(self, packages: list[dict]) -> None:
         net = [p for p in packages if p.get("inf")]
         for package in net:
             iid = self.tree.insert("", "end", values=(
                 package["provider"], package["version"], package["inf"], package["original"]))
             self.packages[iid] = package
-        self.label.configure(text="Найдено пакетов: %d. Выберите и экспортируйте." % len(net))
+        self.label.configure(text="Найдено пакетов: %d. Выберите и нажмите «Выгрузить»." % len(net))
 
     def export(self) -> None:
         selection = self.tree.selection()
@@ -1042,12 +981,18 @@ class SystemExportDialog(tk.Toplevel):
             self.label.configure(text="Сначала выберите пакеты в списке.")
             return
         chosen = [self.packages[iid] for iid in selection]
+        target_root = self.destination or core.SAVED_DIR
+        if self.destination:
+            free = core.disk_free(target_root)
+            if free < 40 * 1024 * 1024:
+                self.label.configure(text="Мало места на носителе: %s" % core.human_bytes(free))
+                return
 
         def worker():
             done = []
             for package in chosen:
                 name = core.safe_folder("%s %s" % (package["provider"], package["version"]))
-                ok, output = core.export_system_package(package["inf"], core.SAVED_DIR / name)
+                ok, output = core.export_system_package(package["inf"], target_root / name)
                 done.append((name, ok, output))
             self._events.put(("done", done))
 
@@ -1057,23 +1002,25 @@ class SystemExportDialog(tk.Toplevel):
     def _exported(self, result: list) -> None:
         ok_names = [name for name, ok, _output in result if ok]
         failed = [(name, output) for name, ok, output in result if not ok]
-        self.label.configure(text="Экспортировано: %d из %d" % (len(ok_names), len(result)))
+        self.label.configure(text="Выгружено: %d из %d" % (len(ok_names), len(result)))
+        for name in ok_names:
+            self.app.log("Выгружено из системы: %s" % name)
         if ok_names:
-            self.app.log("Экспортировано из системы: " + ", ".join(ok_names))
             self.app.reload()
-            messagebox.showinfo("Готово", "Папки в Drivers:\n" + "\n".join(ok_names), parent=self)
+            target = self.destination or core.SAVED_DIR
+            messagebox.showinfo("Готово", "Папки в %s:\n%s" % (target, "\n".join(ok_names)), parent=self)
         if failed:
             messagebox.showerror("Ошибки", "\n\n".join("%s: %s" % (n, o) for n, o in failed), parent=self)
 
 
-class DevicesDialog(tk.Toplevel):
-    """Проблемные устройства ПК и подбор драйверов из каталога Windows."""
+class DevicesCatalogDialog(tk.Toplevel):
+    """Все устройства ПК и подбор драйверов из каталога Windows в одном окне."""
 
     def __init__(self, app: App) -> None:
         super().__init__(app)
         self.app = app
-        self.title("Все устройства — драйверы из каталога Windows")
-        self.geometry("960x560")
+        self.title("Устройства и каталог Windows")
+        self.geometry("980x600")
         self.transient(app)
         self.grab_set()
         self.devices: dict[str, dict] = {}
@@ -1081,24 +1028,35 @@ class DevicesDialog(tk.Toplevel):
         self._events: queue.Queue = queue.Queue()
         self._busy = False
 
-        ttk.Label(self, text="Устройства, у которых Windows показывает проблему — жёлтый «!» "
-                             "в Диспетчере устройств.",
+        ttk.Label(self, text="Все устройства компьютера: проблемные (жёлтый «!») — сверху, "
+                             "установленные — в конце списка.",
                   padding=(14, 12, 14, 0)).pack(fill="x")
-        ttk.Label(self, text="Для каждого ищется самый свежий x64-пакет в Microsoft Update Catalog. "
-                             "Скачивание и установка идут через pnputil и требуют прав администратора.",
-                  style="Muted.TLabel", padding=(14, 2, 14, 8), wraplength=900,
+        ttk.Label(self, text="«Найти драйверы» ищет в Microsoft Update Catalog свежий x64-пакет "
+                             "для проблемных и выбранных устройств. Установка требует прав администратора.",
+                  style="Muted.TLabel", padding=(14, 2, 14, 8), wraplength=930,
                   justify="left").pack(fill="x")
+
+        filter_row = ttk.Frame(self, padding=(14, 0, 14, 6))
+        filter_row.pack(fill="x")
+        filter_row.columnconfigure(1, weight=1)
+        ttk.Label(filter_row, text="Фильтр:", style="Muted.TLabel").grid(row=0, column=0, padx=(0, 6))
+        self.filter_var = tk.StringVar()
+        self.filter_var.trace_add("write", lambda *_: self._apply_filter())
+        ttk.Entry(filter_row, textvariable=self.filter_var).grid(row=0, column=1, sticky="ew")
 
         body = ttk.Frame(self, padding=(14, 0, 14, 6))
         body.pack(fill="both", expand=True)
         body.columnconfigure(0, weight=1)
         body.rowconfigure(0, weight=1)
-        columns = ("name", "status", "hwid", "package")
+        columns = ("name", "state", "driver", "hwid", "package")
         self.tree = ttk.Treeview(body, columns=columns, show="headings", selectmode="extended")
-        for key, title, width in (("name", "Устройство", 300), ("status", "Состояние", 110),
-                                  ("hwid", "HWID", 260), ("package", "Пакет в каталоге", 230)):
+        for key, title, width in (("name", "Устройство", 300), ("state", "Состояние", 120),
+                                  ("driver", "Драйвер", 150), ("hwid", "HWID", 260),
+                                  ("package", "В каталоге", 170)):
             self.tree.heading(key, text=title, anchor="w")
             self.tree.column(key, width=width, anchor="w", stretch=(key in ("name", "hwid")))
+        self.tree.tag_configure("problem", foreground="#b91c1c")
+        self.tree.tag_configure("installed", foreground="#6b7280")
         self.tree.grid(row=0, column=0, sticky="nsew")
         scroll = ttk.Scrollbar(body, orient="vertical", command=self.tree.yview)
         scroll.grid(row=0, column=1, sticky="ns")
@@ -1117,7 +1075,8 @@ class DevicesDialog(tk.Toplevel):
         self.install_btn.state(["disabled"])
         self.search_btn = ttk.Button(buttons, text="Найти драйверы", command=self.search)
         self.search_btn.pack(side="right", padx=(0, 8))
-        ttk.Button(buttons, text="Обновить список", command=self.load).pack(side="left")
+        ttk.Button(buttons, text="Каталог по HWID…", command=self.open_catalog).pack(side="left")
+        ttk.Button(buttons, text="Обновить", command=self.load).pack(side="left", padx=(8, 0))
 
         self.after(100, self._poll)
         self.after(150, self.load)
@@ -1156,7 +1115,7 @@ class DevicesDialog(tk.Toplevel):
 
         def worker():
             try:
-                self._events.put(("devices", core.problem_devices()))
+                self._events.put(("devices", core.all_devices()))
             except Exception as exc:  # noqa: BLE001
                 self._events.put(("error", exc))
 
@@ -1165,18 +1124,29 @@ class DevicesDialog(tk.Toplevel):
     def _fill(self, devices: list[dict]) -> None:
         self._busy = False
         for device in devices:
-            hwids = device.get("HardwareIds") or []
-            hwid = hwids[0] if hwids else "—"
-            iid = self.tree.insert("", "end", values=(
-                device.get("Name") or "Неизвестное устройство",
-                device.get("Status") or "?",
-                hwid,
-                "—"))
+            state = "нет драйвера" if device["Problem"] else "установлено"
+            driver = ("v" + device["DriverVersion"]) if device.get("DriverVersion") else "—"
+            tags = ("problem",) if device["Problem"] else ("installed",)
+            iid = self.tree.insert("", "end", tags=tags, values=(
+                device["Name"], state, driver, device["DeviceID"], "—"))
             self.devices[iid] = device
-        if devices:
-            self.label.configure(text="Проблемных устройств: %d. Нажмите «Найти драйверы»." % len(devices))
-        else:
-            self.label.configure(text="Проблемных устройств нет — все драйверы на месте.")
+        problems = sum(1 for d in devices if d["Problem"])
+        self.label.configure(
+            text="Всего устройств: %d, из них без драйвера: %d. Цветом выделены проблемные."
+                 % (len(devices), problems))
+        self._apply_filter()
+
+    def _apply_filter(self) -> None:
+        needle = self.filter_var.get().strip().lower()
+        for iid, device in self.devices.items():
+            haystack = ("%s %s" % (device["Name"], device["DeviceID"])).lower()
+            if needle and needle not in haystack:
+                self.tree.detach(iid)
+            else:
+                self.tree.reattach(iid, "", "end")
+
+    def selected_devices(self) -> list[dict]:
+        return [self.devices[iid] for iid in self.tree.selection() if iid in self.devices]
 
     # --------------------------------------------------------------- поиск
     def search(self) -> None:
@@ -1185,19 +1155,23 @@ class DevicesDialog(tk.Toplevel):
         self._busy = True
         self.search_btn.state(["disabled"])
         self.label.configure(text="ищу пакеты в каталоге Microsoft…")
+        targets = [(iid, d) for iid, d in self.devices.items() if d["Problem"]]
+        for device in self.selected_devices():
+            for iid, item in self.devices.items():
+                if item is device and (iid, item) not in targets:
+                    targets.append((iid, item))
 
         def worker():
             found = {}
-            items = list(self.devices.items())
-            for index, (iid, device) in enumerate(items, 1):
+            for index, (iid, device) in enumerate(targets, 1):
                 package = None
-                for hwid in (device.get("HardwareIds") or [])[:2]:
+                for hwid in core.device_hwids(device["DeviceID"])[:2]:
                     package = core.find_catalog_package(hwid)
                     if package:
                         break
                 if package:
                     found[iid] = package
-                self._events.put(("progress", index, len(items)))
+                self._events.put(("progress", index, len(targets)))
             self._events.put(("searched", found))
 
         threading.Thread(target=worker, daemon=True).start()
@@ -1210,12 +1184,11 @@ class DevicesDialog(tk.Toplevel):
             package = found.get(iid)
             if package:
                 self.tree.set(iid, "package", "v%s (%s)" % (package["version"], package["date"]))
-            else:
+            elif self.devices[iid]["Problem"]:
                 self.tree.set(iid, "package", "не найден")
         if found:
             self.install_btn.state(["!disabled"])
-            self.label.configure(text="Найдено пакетов: %d из %d. Можно скачать и установить."
-                                      % (len(found), len(self.devices)))
+            self.label.configure(text="Найдено пакетов: %d. Нажмите «Скачать и установить»." % len(found))
         else:
             self.label.configure(text="В каталоге ничего не нашлось для этих устройств.")
 
@@ -1262,7 +1235,7 @@ class DevicesDialog(tk.Toplevel):
         self.install_btn.state(["!disabled"])
         ok_count = sum(1 for _n, _t, ok, _o in report if ok)
         self.label.configure(text="Установлено: %d из %d" % (ok_count, len(report)))
-        for name, title, ok, output in report:
+        for name, title, ok, _output in report:
             self.app.log("%s: %s — %s" % (name, title, "установлен" if ok else "ошибка"))
         self.app.reload()
         if ok_count:
@@ -1273,3 +1246,6 @@ class DevicesDialog(tk.Toplevel):
         if failed:
             messagebox.showerror("Не установилось", "\n\n".join(failed)[:1500], parent=self)
         self.load()
+
+    def open_catalog(self) -> None:
+        CatalogDialog(self.app, "")

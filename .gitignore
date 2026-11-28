@@ -23,3 +23,6 @@ szz*.tmp
 
 # Готовый exe не храним в git (собирается workflow или лежит в релизе)
 OrionDrivers_v*.exe
+
+# локальные артефакты
+*.exe.bak
