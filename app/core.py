@@ -355,7 +355,7 @@ def install_driver(driver: Driver) -> tuple[bool, str]:
 
 _PNP_SCRIPT = (
     "Get-CimInstance Win32_PnPEntity | "
-    "Where-Object { $_.PNPDeviceID -like 'USB\\VID_*' } | "
+    "Where-Object { $_.PNPDeviceID -like 'USB\\*' -or $_.PNPDeviceID -like 'PCI\\*' } | "
     "Select-Object Name,PNPDeviceID,ConfigManagerErrorCode | ConvertTo-Json -Compress"
 )
 
@@ -375,6 +375,18 @@ def detect_usb_devices() -> list[dict]:
         return []
 
 
+def _hwid_matches(hwid: str, device_id: str) -> bool:
+    """Подходит ли HWID из каталога к строке устройства (USB или PCI)."""
+    hwid = (hwid or "").lower().strip()
+    device_id = (device_id or "").lower()
+    if not hwid or not device_id:
+        return False
+    if hwid in device_id:
+        return True
+    parts = [part for part in re.split(r"[\\&]", hwid) if part]
+    return bool(parts) and all(part in device_id for part in parts)
+
+
 def match_devices(drivers: list[Driver], devices: list[dict]) -> dict[str, dict]:
     found: dict[str, dict] = {}
     for driver in drivers:
@@ -383,9 +395,7 @@ def match_devices(drivers: list[Driver], devices: list[dict]) -> dict[str, dict]
             if not pnp:
                 continue
             for hwid in driver.hwids:
-                # hwid в каталоге: "USB\VID_0BDA&PID_8153"
-                parts = hwid.lower().split("&")
-                if all(p in pnp for p in parts if "vid_" in p or "pid_" in p):
+                if _hwid_matches(hwid, pnp):
                     found[driver.id] = device
                     break
             if driver.id in found:
@@ -454,8 +464,7 @@ def match_installed(drivers: list, installed: list[dict]) -> dict[str, dict]:
             if not dev_id:
                 continue
             for hwid in driver.hwids:
-                parts = hwid.lower().split("&")
-                if all(p in dev_id for p in parts if "vid_" in p or "pid_" in p):
+                if _hwid_matches(hwid, dev_id):
                     found[driver.id] = device
                     break
             if driver.id in found:

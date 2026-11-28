@@ -1,0 +1,4 @@
+Microsoft Update Catalog
+https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=1c5f1862-578c-409f-8615-1ddb38d34529
+https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2025/04/c5229c44-11b7-4bbf-976c-44c553aaf16f_553db39a9a030061e80f14f6f5a513bb80063759.cab
+Driver: MediaTek, Inc. - Net - 5.1.38.0 n/a

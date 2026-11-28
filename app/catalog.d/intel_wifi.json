@@ -1,0 +1,29 @@
+{
+  "id": "intel_wifi",
+  "name": "Intel Wi-Fi 6 AX201 / AX200 / AX210 / AX211",
+  "chip": "Intel AX201",
+  "kind": "Wi-Fi",
+  "speed": "Wi-Fi 6 / 6E",
+  "hwids": [
+    "USB\\VEN_8086&DEV_02F0",
+    "USB\\VEN_8086&DEV_2723",
+    "USB\\VEN_8086&DEV_2725",
+    "USB\\VEN_8086&DEV_51F0",
+    "USB\\VEN_8086&DEV_54F0",
+    "USB\\VEN_8086&DEV_A0F0",
+    "USB\\VEN_8086&DEV_A370",
+    "USB\\VEN_8086&DEV_272B"
+  ],
+  "note": "Встроенный Wi-Fi модуль Honor MagicBook X16 (Intel AX201, M.2 2230). Пакет покрывает 300 ID: AX200/AX201/AX210/AX211, 9560, 9260 и другие.",
+  "vendor_url": "https://www.intel.com/content/www/us/en/download/19351/",
+  "bundled": true,
+  "status": "ok",
+  "files": [
+    "drivers_pack/intel_wifi/intel_wifi.cab"
+  ],
+  "driver_version": "24.70.0.3",
+  "driver_date": "7/28/2026",
+  "source_url": "https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/drvs/2026/08/6be0cd42-ff38-4935-8303-c8a05b5d8537_504f637d63eec71ca35526881acfe2d672b2411c.cab",
+  "source_catalog": "https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=8142bd53-6d5c-41ed-8452-fbe2a0ff43fd",
+  "size_bytes": 25726861
+}

@@ -22,7 +22,7 @@ DETAILS_URL = "https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?up
 DOWNLOAD_URL = "https://www.catalog.update.microsoft.com/DownloadDialog.aspx"
 
 GUID_IN_ROW = re.compile(r'goToDetails\("([0-9a-fA-F-]{36})"\)')
-HWID_RE = re.compile(r"(usb\\vid_[0-9a-f]{4}&pid_[0-9a-f]{4})", re.I)
+HWID_RE = re.compile(r"((?:usb|pci)\\[0-9a-z_&{}().-]+)", re.I)
 
 
 def _get(url: str, data: bytes | None = None, referer: str | None = None, timeout: int = 25) -> bytes:

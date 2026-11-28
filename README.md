@@ -61,7 +61,8 @@ Windows 11 не видит адаптер и не может скачать др
 | ASIX AX88179 / AX88179A (+OEM) | LAN | 1 Гбит/с | v4.20.1.0 | да, 111 КБ |
 | ASIX AX88772 / 88772A / 88772B / 88772D | LAN | 100 Мбит/с | — | нет |
 | Realtek USB Wi-Fi (8812AU / 8821AU / 8822BU / 8192EU) | Wi-Fi | N150…AC1300 | v1030.52.1216.2025 | да, 3339 КБ |
-| MediaTek MT7601U / MT7601 | Wi-Fi | N150 | — | нет |
+| Intel Wi-Fi 6 AX201 / AX200 / AX210 / AX211 | Wi-Fi | Wi-Fi 6 / 6E | v24.70.0.3 | да, 25124 КБ |
+| MediaTek / Ralink USB Wi-Fi (MT7601U, RT5370, RT3070) | Wi-Fi | N150 / N300 | v5.1.38.0 | да, 1127 КБ |
 | MediaTek MT7921AU (Wi-Fi 6E) | Wi-Fi | AX1800/AXE3000 | — | нет |
 
 Драйверы, для которых нет WHQL-пакета (старые Wi-Fi свистки), помечены в программе как

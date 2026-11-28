@@ -1,0 +1,4 @@
+Microsoft Update Catalog
+https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=8142bd53-6d5c-41ed-8452-fbe2a0ff43fd
+https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/drvs/2026/08/6be0cd42-ff38-4935-8303-c8a05b5d8537_504f637d63eec71ca35526881acfe2d672b2411c.cab
+Driver: Intel net Driver Update (24.70.0.3) 24.70.0.3

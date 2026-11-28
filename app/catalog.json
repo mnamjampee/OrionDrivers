@@ -171,20 +171,62 @@
       "unpacked_bytes": 17018451
     },
     {
-      "id": "mt7601u",
-      "name": "MediaTek MT7601U / MT7601",
-      "chip": "MT7601U",
+      "id": "intel_wifi",
+      "name": "Intel Wi-Fi 6 AX201 / AX200 / AX210 / AX211",
+      "chip": "Intel AX201",
       "kind": "Wi-Fi",
-      "speed": "N150",
+      "speed": "Wi-Fi 6 / 6E",
       "hwids": [
-        "USB\\VID_0E8D&PID_7601",
-        "USB\\VID_148F&PID_7601"
+        "USB\\VEN_8086&DEV_02F0",
+        "USB\\VEN_8086&DEV_2723",
+        "USB\\VEN_8086&DEV_2725",
+        "USB\\VEN_8086&DEV_51F0",
+        "USB\\VEN_8086&DEV_54F0",
+        "USB\\VEN_8086&DEV_A0F0",
+        "USB\\VEN_8086&DEV_A370",
+        "USB\\VEN_8086&DEV_272B"
       ],
-      "note": "Очень дешёвые N150 свистки (Ralink).",
+      "note": "Встроенный Wi-Fi модуль Honor MagicBook X16 (Intel AX201, M.2 2230). Пакет покрывает 300 ID: AX200/AX201/AX210/AX211, 9560, 9260 и другие.",
+      "vendor_url": "https://www.intel.com/content/www/us/en/download/19351/",
+      "bundled": true,
+      "status": "ok",
+      "files": [
+        "drivers_pack/intel_wifi/intel_wifi.cab"
+      ],
+      "driver_version": "24.70.0.3",
+      "driver_date": "7/28/2026",
+      "source_url": "https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/drvs/2026/08/6be0cd42-ff38-4935-8303-c8a05b5d8537_504f637d63eec71ca35526881acfe2d672b2411c.cab",
+      "source_catalog": "https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=8142bd53-6d5c-41ed-8452-fbe2a0ff43fd",
+      "size_bytes": 25726861
+    },
+    {
+      "id": "mt_usb_wifi",
+      "name": "MediaTek / Ralink USB Wi-Fi (MT7601U, RT5370, RT3070)",
+      "chip": "MediaTek MT7601U",
+      "kind": "Wi-Fi",
+      "speed": "N150 / N300",
+      "hwids": [
+        "USB\\VID_148F&PID_7601",
+        "USB\\VID_148F&PID_5370",
+        "USB\\VID_148F&PID_3070",
+        "USB\\VID_148F&PID_2870",
+        "USB\\VID_148F&PID_2770",
+        "USB\\VID_0E8D&PID_7600",
+        "USB\\VID_0B05&PID_1790",
+        "USB\\VID_13D3&PID_3329"
+      ],
+      "note": "Дешёвые USB Wi-Fi свистки на MediaTek/Ralink (55 ID): MT7601U, RT5370, RT3070, RT2870 и OEM-клоны. Пакет из Microsoft Update, версия 5.1.38.0.",
       "vendor_url": "https://www.mediatek.com/products/broadband-wifi",
-      "bundled": false,
-      "status": "нет WHQL-пакета",
-      "files": []
+      "bundled": true,
+      "status": "ok",
+      "files": [
+        "drivers_pack/mt_usb_wifi/mt_usb_wifi.cab"
+      ],
+      "driver_version": "5.1.38.0",
+      "driver_date": "19.07.2021",
+      "source_url": "https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2025/04/c5229c44-11b7-4bbf-976c-44c553aaf16f_553db39a9a030061e80f14f6f5a513bb80063759.cab",
+      "source_catalog": "https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=1c5f1862-578c-409f-8615-1ddb38d34529",
+      "size_bytes": 1154477
     },
     {
       "id": "mt7921au",

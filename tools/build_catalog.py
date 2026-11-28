@@ -121,15 +121,36 @@ DRIVERS: list[dict] = [
                 "Netgear, D-Link, Mercusys и клоны на 8812AU/8821AU/8821CU/8822BU/8192EU.",
     },
     {
-        "id": "mt7601u",
-        "name": "MediaTek MT7601U / MT7601",
-        "chip": "MT7601U",
+        "id": "intel_wifi",
+        "name": "Intel Wi-Fi 6 AX201 / AX200 / AX210 / AX211",
+        "chip": "Intel AX201",
         "kind": "Wi-Fi",
-        "speed": "N150",
-        "hwids": [r"vid_0e8d&pid_7601", r"vid_148f&pid_7601"],
-        "queries": ["MediaTek 7601"],
+        "speed": "Wi-Fi 6 / 6E",
+        "hwids": [
+            r"ven_8086&dev_02f0", r"ven_8086&dev_2723", r"ven_8086&dev_2725",
+            r"ven_8086&dev_51f0", r"ven_8086&dev_54f0", r"ven_8086&dev_a0f0",
+            r"ven_8086&dev_a370", r"ven_8086&dev_272b",
+        ],
+        "queries": [r"PCI\VEN_8086&DEV_02F0", "Intel Wi-Fi 6 AX201"],
+        "vendor_url": "https://www.intel.com/content/www/us/en/download/19351/",
+        "note": "Встроенный Wi-Fi модуль Honor MagicBook X16 (Intel AX201, M.2 2230). "
+                "Пакет покрывает 300 ID: AX200/AX201/AX210/AX211, 9560, 9260 и другие.",
+    },
+    {
+        "id": "mt_usb_wifi",
+        "name": "MediaTek / Ralink USB Wi-Fi (MT7601U, RT5370, RT3070)",
+        "chip": "MediaTek MT7601U",
+        "kind": "Wi-Fi",
+        "speed": "N150 / N300",
+        "hwids": [
+            r"vid_148f&pid_7601", r"vid_148f&pid_5370", r"vid_148f&pid_3070",
+            r"vid_148f&pid_2870", r"vid_148f&pid_2770", r"vid_0e8d&pid_7600",
+            r"vid_0b05&pid_1790", r"vid_13d3&pid_3329",
+        ],
+        "queries": ["MediaTek 802.11n USB Wireless", r"USB\VID_148F&PID_5370"],
         "vendor_url": "https://www.mediatek.com/products/broadband-wifi",
-        "note": "Очень дешёвые N150 свистки (Ralink).",
+        "note": "Дешёвые USB Wi-Fi свистки на MediaTek/Ralink (55 ID): MT7601U, RT5370, "
+                "RT3070, RT2870 и OEM-клоны. Пакет из Microsoft Update, версия 5.1.38.0.",
     },
     {
         "id": "mt7921au",
@@ -340,7 +361,8 @@ def sync() -> list[dict]:
             "speed": entry["speed"],
             "note": entry["note"],
             "vendor_url": entry["vendor_url"],
-            "hwids": ["USB\\" + h.upper() for h in entry["hwids"]],
+            "hwids": [("PCI\\" if h.startswith(("ven_", "dev_")) else "USB\\") + h.upper()
+                  for h in entry["hwids"]],
         })
         path.write_text(json.dumps(item, ensure_ascii=False, indent=2), encoding="utf-8")
     return merge()
